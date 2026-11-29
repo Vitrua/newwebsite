@@ -1,97 +1,115 @@
 ---
 import Base from '../layouts/Base.astro';
+import Window from '../components/Window.astro';
 ---
-<Base title="Admin" noindex>
-  <section class="admin">
-    <div class="win crayon">
-      <div class="titlebar"><span class="title">admin_control_panel.exe</span><span class="btns" aria-hidden="true"><span>_</span><span>□</span><span>×</span></span></div>
-      <div class="body">
-        <p id="a-demo" hidden><b>The API isn't configured yet</b> (set <code>apiUrl</code> in <code>src/config.ts</code>). This page only works once the Worker is deployed.</p>
+<Base title="Admin" noindex compact>
+  <div class="admin">
+    <Window id="admin" title="control_panel.exe" icon="/img/start-icon.png">
+      <p id="a-demo" hidden><b>The API isn't configured yet</b> (set <code>apiUrl</code> in <code>src/config.ts</code>). This page only works once the Worker is deployed.</p>
+      <form id="a-login" class="row">
+        <label for="a-token" class="ui">Admin token</label>
+        <input class="field" id="a-token" type="password" autocomplete="current-password" style="max-width:380px" />
+        <button class="btn duck" type="submit">Log in</button>
+        <span class="ui" style="font-size:.8rem">Kept only in this browser tab.</span>
+      </form>
 
-        <form id="a-login" class="row">
-          <label for="a-token" class="pixel" style="font-size:1.2rem">Admin token</label>
-          <input id="a-token" type="password" autocomplete="current-password" style="max-width:380px" />
-          <button class="btn" type="submit">Log in</button>
-          <span class="pixel" style="color:var(--ink-soft)">Kept only in this browser tab (sessionStorage).</span>
-        </form>
-
-        <div id="a-panel" hidden>
-          <p id="a-status" style="font-size:1.3rem"></p>
-          <h3>Current poll</h3>
-          <table><thead><tr><th>City</th><th>Direction</th><th>Votes</th><th></th></tr></thead><tbody id="a-options"></tbody></table>
-
-          <h3 style="margin-top:1.2rem">Override the next destination</h3>
-          <p style="margin:.2rem 0">The override wins over the votes when Kugo arrives. Current override: <b id="a-override">none</b></p>
-          <div class="row">
-            <input id="a-search" type="search" placeholder="Search any city (e.g. Paris)…" style="max-width:380px" />
-            <button class="btn ghost" id="a-clear" type="button">Clear override</button>
-          </div>
-          <div class="results" id="a-results"></div>
-
-          <h3 style="margin-top:1.2rem">Danger zone</h3>
-          <div class="row">
-            <button class="btn pink" id="a-arrive" type="button">Make Kugo arrive NOW</button>
-            <span>Teleports him to the destination and closes this poll.</span>
-          </div>
-          <div class="row"><button class="btn ghost" id="a-logout" type="button">Log out</button></div>
+      <div id="a-panel" hidden>
+        <div class="row"><label class="ui" for="a-traveler">Traveler</label><select class="field" id="a-traveler" style="max-width:220px"></select></div>
+        <p id="a-status" style="font-size:1.25rem"></p>
+        <h3>Current poll</h3>
+        <table><thead><tr><th>City</th><th>Direction / route</th><th>Votes</th><th></th></tr></thead><tbody id="a-options"></tbody></table>
+        <h3>Override the next destination</h3>
+        <p style="margin:.2rem 0">The override wins over the votes when the traveler arrives. Current override: <b id="a-override">none</b></p>
+        <div class="row">
+          <input class="field" id="a-search" type="search" placeholder="Search any city (e.g. Paris)…" style="max-width:380px" />
+          <button class="btn" id="a-clear" type="button">Clear override</button>
         </div>
-        <p class="vote-msg" id="a-msg" role="status"></p>
+        <div class="results" id="a-results"></div>
+        <div class="row"><button class="btn pink" id="a-arrive" type="button">Make the traveler arrive NOW</button><span>Teleports to the destination and closes this poll.</span></div>
+
+        <h3>Cheers</h3>
+        <table><thead><tr><th>#</th><th>Name / message</th><th>Status</th><th></th></tr></thead><tbody id="a-comments"></tbody></table>
+
+        <h3>Supporters</h3>
+        <form class="row" id="a-add">
+          <input class="field" id="a-sname" placeholder="Name" style="max-width:260px" required />
+          <label class="ui"><input type="number" class="field" id="a-months" min="0" max="120" value="0" style="width:80px" /> months as member (0 = one-off)</label>
+          <label class="ui"><input type="checkbox" id="a-thank" checked /> thank + boost</label>
+          <button class="btn duck" type="submit">Add to the pond</button>
+        </form>
+        <table><thead><tr><th>Name</th><th>Source</th><th>Member until</th><th>Show name</th><th></th></tr></thead><tbody id="a-supporters"></tbody></table>
+        <div class="row" style="margin-top:1rem"><button class="btn" id="a-logout" type="button">Log out</button></div>
       </div>
-    </div>
-  </section>
+      <p class="msg" id="a-msg" role="status"></p>
+    </Window>
+  </div>
 
   <script>
-    import { DEMO, api, escapeHtml, flag, fmtDuration } from '../scripts/common';
+    import { DEMO, api, escapeHtml, flag, fmtDuration, MODE_ICON } from '../scripts/common';
     const $ = (id: string) => document.getElementById(id)!;
     let token = sessionStorage.getItem('kugo-admin') || '';
-    const msg = (t: string, err = false) => { $('a-msg').textContent = t; $('a-msg').className = `vote-msg${err ? ' err' : ''}`; };
+    let state: any = null;
+    const msg = (t: string, err = false) => { $('a-msg').textContent = t; $('a-msg').className = `msg${err ? ' err' : ''}`; };
+    const call = (path: string, body?: unknown) => api<any>(path, { method: body === undefined ? 'GET' : 'POST', body: body === undefined ? undefined : JSON.stringify(body), token });
+    const traveler = () => ($('a-traveler') as HTMLSelectElement).value || state?.travelers[0]?.id;
+    const date = (ms: number) => (ms ? new Date(ms).toLocaleString() : '-');
 
-    async function call(path: string, body?: unknown) {
-      return api<any>(path, { method: body === undefined ? 'GET' : 'POST', body: body === undefined ? undefined : JSON.stringify(body), token });
-    }
     function show(s: any) {
+      state = s;
       ($('a-login') as HTMLElement).hidden = true;
       ($('a-panel') as HTMLElement).hidden = false;
-      const l = s.leg;
+      const sel = $('a-traveler') as HTMLSelectElement;
+      const cur = sel.value;
+      sel.innerHTML = s.travelers.map((t: any) => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join('');
+      if (cur) sel.value = cur;
+      const t = s.travelers.find((x: any) => x.id === traveler()) ?? s.travelers[0];
+      const l = t.leg;
       $('a-status').innerHTML = l.waiting
-        ? `Waiting in <b>${escapeHtml(l.from.name)}</b>, leaves in ${fmtDuration(l.arriveAt - Date.now())}.`
-        : `${escapeHtml(l.from.name)} → <b>${escapeHtml(l.to.name)}</b> (${l.distanceKm} km), arrives in ${fmtDuration(l.arriveAt - Date.now())}. Chosen by: ${l.chosenBy}.`;
-      $('a-override').textContent = s.admin?.override ? `${flag(s.admin.override.cc)} ${s.admin.override.name}` : 'none';
-      $('a-options').innerHTML = s.poll.options
-        .map((o: any) => `<tr><td>${flag(o.city.cc)} ${escapeHtml(o.city.name)}</td><td>${o.compass} · ${o.distanceKm} km</td><td>${o.votes}</td><td><button class="btn" data-pick="${o.city.id}">Pick this</button></td></tr>`)
+        ? `${escapeHtml(t.name)} waits in <b>${escapeHtml(l.from.name)}</b>, leaves in ${fmtDuration(l.arriveAt - Date.now())}.`
+        : `${escapeHtml(l.from.name)} → <b>${escapeHtml(l.to.name)}</b> (${l.distanceKm} km), arrives in ${fmtDuration(l.arriveAt - Date.now())}. Chosen by: ${l.chosenBy}. Boosts: ${Math.round(l.boostMs / 60e3)} min.`;
+      $('a-override').textContent = t.admin?.override ? `${flag(t.admin.override.cc)} ${t.admin.override.name}` : 'none';
+      $('a-options').innerHTML = t.poll.options
+        .map((o: any) => `<tr><td>${flag(o.city.cc)} ${escapeHtml(o.city.name)}${o.crossing ? ' ✈️' : ''}</td><td>${o.compass} · ${o.distanceKm} km · ${Object.entries(o.modes).map(([m, k]) => `${MODE_ICON[m]}${k}`).join(' ')}</td><td>${o.votes}</td><td><button class="btn" data-pick="${o.city.id}">Pick this</button></td></tr>`)
         .join('');
     }
     async function refresh() {
-      try { show(await call('/api/admin/state')); msg(''); }
-      catch (e: any) {
+      try {
+        show(await call('/api/admin/state'));
+        const [c, s] = await Promise.all([call('/api/admin/cheers'), call('/api/admin/supporters')]);
+        $('a-comments').innerHTML = c.cheers.map((x: any) => `<tr><td>${x.id}</td><td><b>${escapeHtml(x.name)}</b>: ${escapeHtml(x.message)}<br><small>${date(x.createdAt)}</small></td><td>${x.status}</td>
+          <td>${x.status !== 'visible' ? `<button class="btn" data-comment="${x.id}" data-status="visible">Show</button>` : ''}${x.status !== 'hidden' ? `<button class="btn" data-comment="${x.id}" data-status="hidden">Hide</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="4">No cheers yet.</td></tr>';
+        $('a-supporters').innerHTML = s.supporters.map((x: any) => `<tr><td>${escapeHtml(x.name || '(no name)')}${x.hidden ? ' <i>(hidden)</i>' : ''}</td><td>${x.source}</td><td>${date(x.member_until)}</td><td>${x.show_name ? 'yes' : 'no'}</td>
+          <td><button class="btn" data-sup="${x.id}" data-field="showName" data-val="${x.show_name ? 0 : 1}">${x.show_name ? 'Hide name' : 'Show name'}</button>
+          <button class="btn" data-sup="${x.id}" data-field="hidden" data-val="${x.hidden ? 0 : 1}">${x.hidden ? 'Unhide' : 'Hide'}</button></td></tr>`).join('') || '<tr><td colspan="5">No supporters yet.</td></tr>';
+        msg('');
+      } catch (e: any) {
         if (e.status === 401) { sessionStorage.removeItem('kugo-admin'); token = ''; ($('a-login') as HTMLElement).hidden = false; ($('a-panel') as HTMLElement).hidden = true; }
         msg(e.message, true);
       }
     }
-    async function override(cityId: number | null) {
-      try { show(await call('/api/admin/override', { cityId })); msg(cityId ? 'Override saved.' : 'Override cleared.'); }
-      catch (e: any) { msg(e.message, true); }
-    }
+    const act = async (fn: () => Promise<any>, ok: string) => { try { await fn(); msg(ok); refresh(); } catch (e: any) { msg(e.message, true); } };
 
     if (DEMO) { ($('a-demo') as HTMLElement).hidden = false; ($('a-login') as HTMLElement).hidden = true; }
     else if (token) refresh();
 
-    $('a-login').addEventListener('submit', (e) => {
-      e.preventDefault();
-      token = ($('a-token') as HTMLInputElement).value.trim();
-      sessionStorage.setItem('kugo-admin', token);
-      refresh();
-    });
+    $('a-login').addEventListener('submit', (e) => { e.preventDefault(); token = ($('a-token') as HTMLInputElement).value.trim(); sessionStorage.setItem('kugo-admin', token); refresh(); });
     $('a-logout').addEventListener('click', () => { sessionStorage.removeItem('kugo-admin'); location.reload(); });
-    $('a-clear').addEventListener('click', () => override(null));
-    document.addEventListener('click', (e) => {
-      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-pick]');
-      if (b) override(Number(b.dataset.pick));
+    $('a-traveler').addEventListener('change', () => state && show(state));
+    $('a-clear').addEventListener('click', () => act(() => call('/api/admin/override', { traveler: traveler(), cityId: null }), 'Override cleared.'));
+    $('a-arrive').addEventListener('click', () => { if (confirm('Make the traveler arrive right now? This closes the current poll.')) act(() => call('/api/admin/arrive-now', { traveler: traveler() }), 'Arrived. A new poll is open.'); });
+    $('a-add').addEventListener('submit', (e) => {
+      e.preventDefault();
+      act(() => call('/api/admin/supporters', { name: ($('a-sname') as HTMLInputElement).value, months: Number(($('a-months') as HTMLInputElement).value), thank: ($('a-thank') as HTMLInputElement).checked }), 'Added to the pond.');
+      ($('a-sname') as HTMLInputElement).value = '';
     });
-    $('a-arrive').addEventListener('click', async () => {
-      if (!confirm('Make Kugo arrive right now? This closes the current poll.')) return;
-      try { show(await call('/api/admin/arrive-now', {})); msg('Kugo has arrived. A new poll is open.'); }
-      catch (e: any) { msg(e.message, true); }
+    document.addEventListener('click', (e) => {
+      const el = e.target as HTMLElement;
+      const pick = el.closest<HTMLElement>('[data-pick]');
+      if (pick) return act(() => call('/api/admin/override', { traveler: traveler(), cityId: Number(pick.dataset.pick) }), 'Override saved.');
+      const cm = el.closest<HTMLElement>('[data-comment]');
+      if (cm) return act(() => call(`/api/admin/cheers/${cm.dataset.comment}`, { status: cm.dataset.status }), 'Cheers updated.');
+      const sp = el.closest<HTMLElement>('[data-sup]');
+      if (sp) return act(() => call(`/api/admin/supporters/${sp.dataset.sup}`, { [sp.dataset.field!]: sp.dataset.val === '1' }), 'Supporter updated.');
     });
     let t: number | undefined;
     $('a-search').addEventListener('input', (e) => {
@@ -101,9 +119,7 @@ import Base from '../layouts/Base.astro';
         if (q.trim().length < 2) { $('a-results').innerHTML = ''; return; }
         try {
           const r = await call(`/api/admin/cities?q=${encodeURIComponent(q)}`);
-          $('a-results').innerHTML = r.results
-            .map((c: any) => `<button class="btn ghost" data-pick="${c.id}">${flag(c.cc)} ${escapeHtml(c.name)} (${c.cc}, pop. ${c.pop.toLocaleString('en')})</button>`)
-            .join('') || '<p>No match.</p>';
+          $('a-results').innerHTML = r.results.map((c: any) => `<button class="btn" data-pick="${c.id}">${flag(c.cc)} ${escapeHtml(c.name)} (${c.cc}, pop. ${c.pop.toLocaleString('en')}, id ${c.id})</button>`).join('') || '<p>No match.</p>';
         } catch (err: any) { msg(err.message, true); }
       }, 250);
     });

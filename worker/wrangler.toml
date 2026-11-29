@@ -10,19 +10,33 @@ crons = ["*/10 * * * *"]
 [[d1_databases]]
 binding = "DB"
 database_name = "kugo"
-# Paste the id printed by `npx wrangler d1 create kugo` here:
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+# Created for you in your Cloudflare account (region: Western Europe)
+database_id = "2e97d4d6-fe27-4662-8d75-80d778fd7712"
 
 [vars]
-START_CITY_ID = "3164603"        # Venice (GeoNames id)
-SPEED_KMH = "2"                  # a duckling's waddle; see README
-START_WAIT_HOURS = "24"          # how long Kugo waits in Venice for the very first vote
+# Journey (per-traveler start cities live in src/travelers.js)
+WALK_KMH = "4.8"                 # waddling on land
+SWIM_KMH = "2.5"                 # short water stretches (rivers, lagoons, bays)
+FLY_KMH = "35"                   # open sea
+FLY_MIN_WATER_KM = "25"          # water longer than this is flown over, shorter is swum
+START_WAIT_HOURS = "24"          # how long a new traveler waits in its start city for the first vote
 MIN_HOP_KM = "20"                # no candidate closer than this
 MAX_HOP_KM = "120"               # look for candidates within this radius first (widens automatically)
-BACK_CONE_DEG = "60"             # exclude cities within ±60° of the way Kugo came from
+MAX_CROSSING_KM = "450"          # how far away an "across the sea" option may be
+BACK_CONE_DEG = "60"             # exclude cities within ±60° of the way the traveler came from
+# Cheers & supporters
+BOOST_MINUTES = "5"              # each cheer makes the traveler arrive this much earlier
+MAX_BOOST_SHARE = "0.25"         # cheers can shorten a trip by at most 25%
+COMMENTS_MODERATION = "false"    # "true" = cheers wait for your approval in /admin
+SUPPORT_BOOST_MINUTES_TIP = "30"     # a new one-off supporter: arrive 30 min earlier…
+SUPPORT_BOOST_MINUTES_MEMBER = "60"  # …a new member: 60 min (supporter boosts can take up to 50% off a trip)
+SUPPORT_BOOST_WINDOW_MIN = "10"      # the extra speed is spread over 10 minutes (the "turbo" on the map)
 ALLOWED_ORIGINS = "https://vitrua.top,https://www.vitrua.top,http://localhost:4321"
 
 # Secrets (set with `npx wrangler secret put NAME`, never put them in this file):
-#   ADMIN_TOKEN       long random string, used on /admin
-#   VOTE_SALT         long random string, used to hash voter IPs
-#   TURNSTILE_SECRET  optional, from the Cloudflare Turnstile dashboard
+#   ADMIN_TOKEN              long random string, used on /admin
+#   VOTE_SALT                long random string, used to hash IPs/emails
+#   TURNSTILE_SECRET         optional, from the Cloudflare Turnstile dashboard
+#   KOFI_VERIFICATION_TOKEN  from Ko-fi → Settings → API → Webhooks → Advanced
+#   GITHUB_WEBHOOK_SECRET    a random string you also paste in GitHub Sponsors → Webhooks
+#   POLAR_WEBHOOK_SECRET     optional, from Polar → Settings → Webhooks

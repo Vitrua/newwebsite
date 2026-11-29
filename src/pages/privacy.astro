@@ -1,30 +1,30 @@
 ---
 import Base from '../layouts/Base.astro';
+import Window from '../components/Window.astro';
 import { SITE } from '../config';
 ---
-<Base title="Privacy">
-  <div class="win crayon">
-    <div class="titlebar"><span class="title">privacy.txt</span><span class="btns" aria-hidden="true"><span>_</span><span>□</span><span>×</span></span></div>
-    <div class="body prose">
-      <h1>Privacy, in plain words</h1>
+<Base title="Privacy" compact>
+  <Window id="privacy" title="privacy.txt - Notepad" icon="/img/start-icon.png">
+    <div class="prose">
+      <h1 class="crayon-h">Privacy, in plain words</h1>
       <p>This site has no accounts, no ads, no analytics and no tracking cookies.</p>
-      <h2>Voting</h2>
-      <p>To allow one vote per person per round, the server stores a one-way <em>hash</em> of your IP address mixed with a secret and the round number. The raw IP is never stored, and the hash can't be linked across rounds. Votes are stored on Cloudflare (EU/US).</p>
-      <h2>Visitor counter</h2>
-      <p>A number goes up by one per browser session. Nothing about you is stored.</p>
+      <h2>Votes and cheers</h2>
+      <p>To allow one vote per person per round, and to stop cheer spam, the server stores a one-way <em>hash</em> of your IP address mixed with a secret. The raw IP is never stored. Cheers (and the name you type, if any) are public and stay until I remove them. Ask me if you want yours deleted.</p>
+      <h2>The Pond</h2>
+      <p>When you support me through Ko-fi or GitHub Sponsors, they tell this site that a payment happened. Your name is shown in <a href="/supporters">the Pond</a> only if you chose to make it public there. E-mail addresses are only stored as a one-way hash. Payment details never reach this site.</p>
       <h2>Your browser</h2>
-      <p>Your chosen duck skin (and, in demo mode, your vote) is kept in your browser's local storage. It never leaves your device.</p>
+      <p>In demo mode your vote and cheers are kept in your browser's local storage. They never leave your device.</p>
       <h2>Third parties your browser talks to</h2>
       <ul>
         <li><b>OpenStreetMap</b>: map images.</li>
         <li><b>Wikipedia</b>: short facts about cities.</li>
-        <li><b>YouTube (youtube-nocookie.com)</b>: only after you press play on a video. Thumbnails come from i.ytimg.com.</li>
-        <li><b>Cloudflare</b>: hosts the voting server, and may show a bot check (Turnstile) when you vote.</li>
-        <li><b>Ko-fi / GitHub Sponsors / Liberapay</b>: only if you click a support link. Payments happen entirely on their sites.</li>
+        <li><b>YouTube (youtube-nocookie.com)</b>: only after you press play. Thumbnails come from i.ytimg.com.</li>
+        <li><b>Cloudflare</b>: hosts the voting server, and may show a bot check (Turnstile) when you vote or sign.</li>
+        <li><b>Ko-fi / GitHub Sponsors</b>: only if you click a support link. Payments happen entirely on their sites.</li>
         <li><b>GitHub Pages</b>: hosts this website and, like any web host, sees your IP address when serving pages.</li>
       </ul>
       {SITE.email && <p>Questions? <a href={`mailto:${SITE.email}`}>{SITE.email}</a></p>}
-      <p><a href="/">← Back to Kugo</a></p>
+      <p><a class="btn" href="/">← Back to Kugo</a></p>
     </div>
-  </div>
+  </Window>
 </Base>

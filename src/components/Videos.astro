@@ -1,39 +1,33 @@
 ---
+import Window from './Window.astro';
 import { SITE } from '../config';
 import { getLatestVideos } from '../lib/youtube';
 const videos = await getLatestVideos();
 const fmt = (d: string) => (d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 ---
-<section id="videos" aria-labelledby="videos-title">
-  <div class="win crayon">
-    <div class="titlebar">
-      <span class="title" id="videos-title">fresh_from_the_pond.avi: latest videos</span>
-      <span class="btns" aria-hidden="true"><span>_</span><span>□</span><span>×</span></span>
+<Window id="videos" title="fresh_from_the_pond.avi - Latest videos" icon="/img/start-icon.png">
+  <h2 class="crayon-h">📺 Fresh from the <span class="scribble">pond</span></h2>
+  {videos.length > 0 ? (
+    <div class="videos">
+      {videos.map((v, i) => (
+        <article class="video">
+          <div class="frame">
+            <img src={v.thumb} alt="" loading="lazy" width="480" height="360" />
+            <button type="button" data-yt={v.id} aria-label={`Play: ${v.title}`}><span>▶ Play</span></button>
+          </div>
+          <h3>{i === 0 && <span class="tag-new">NEW!</span>} <a href={v.url} rel="noopener" target="_blank">{v.title}</a></h3>
+          <time datetime={v.published}>{fmt(v.published)}</time>
+        </article>
+      ))}
     </div>
-    <div class="body">
-      {videos.length > 0 ? (
-        <div class="videos">
-          {videos.map((v, i) => (
-            <article class="video">
-              <div class="frame">
-                <img src={v.thumb} alt="" loading="lazy" width="480" height="360" />
-                <button type="button" data-yt={v.id} aria-label={`Play: ${v.title}`}><span>▶ PLAY</span></button>
-              </div>
-              <h3>{i === 0 && <span class="tag-new">NEW!</span>} <a href={v.url} rel="noopener" target="_blank">{v.title}</a></h3>
-              <time datetime={v.published}>{fmt(v.published)}</time>
-            </article>
-          ))}
-        </div>
-      ) : (
-        <p class="empty">The video feed is taking a nap. Catch everything on <a href={`https://www.youtube.com/${SITE.youtube.handle}`}>YouTube</a>.</p>
-      )}
-      <p style="margin:1.2rem 0 0;text-align:center">
-        <a class="btn pink" href={`https://www.youtube.com/${SITE.youtube.handle}?sub_confirmation=1`} rel="noopener" target="_blank">★ Subscribe on YouTube ★</a>
-      </p>
-      <p class="pixel" style="color:var(--ink-soft);text-align:center;margin:.6rem 0 0">Videos load from YouTube only when you press play.</p>
-    </div>
-  </div>
-</section>
+  ) : (
+    <p>The video feed is taking a nap. Catch everything on <a href={`https://www.youtube.com/${SITE.youtube.handle}`}>YouTube</a>.</p>
+  )}
+  <p style="margin:1.1rem 0 0;text-align:center">
+    <a class="btn pink big" href={`https://www.youtube.com/${SITE.youtube.handle}?sub_confirmation=1`} rel="noopener" target="_blank">★ Subscribe on YouTube ★</a>
+  </p>
+  <Fragment slot="status"><span class="grow">{videos.length} video{videos.length === 1 ? '' : 's'}</span></Fragment>
+</Window>
 
 <script>
   // Click-to-load: nothing from YouTube runs until someone presses play (privacy + speed).

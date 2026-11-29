@@ -1,19 +1,33 @@
 ---
 import '@fontsource/patrick-hand/400.css';
 import '@fontsource/vt323/400.css';
+import '@fontsource/pixelify-sans/400.css';
+import '@fontsource/pixelify-sans/700.css';
 import '../styles/global.css';
 import { SITE } from '../config';
-import { CHARACTERS, DEFAULT_CHARACTER } from '../data/characters';
 
 interface Props {
   title?: string;
   description?: string;
   noindex?: boolean;
+  /** hide the big desktop header (used by small pages) */
+  compact?: boolean;
 }
-const { title, description = SITE.tagline, noindex = false } = Astro.props;
-const fullTitle = title ? `${title} · ${SITE.title}` : `${SITE.title}: follow Kugo the duckling`;
+const { title, description = SITE.tagline, noindex = false, compact = false } = Astro.props;
+const fullTitle = title ? `${title} · Vitrua.top` : 'Vitrua.top';
 const canonical = new URL(Astro.url.pathname, SITE.url).href;
 const year = new Date().getFullYear();
+
+// Desktop icons + taskbar + start menu share one list, so adding a section is one line.
+const nav = [
+  { href: '/#journey', label: 'Kugo’s Trip', icon: '/sprites/kugo/icon.png' },
+  { href: '/#cheers', label: 'Cheers', emo: '📣' },
+  { href: '/#videos', label: 'Videos', emo: '📺' },
+  { href: '/#guests', label: 'Guests', icon: '/img/guest-vitrua.webp' },
+  { href: '/#drops', label: 'Bulletin', emo: '📌' },
+  { href: '/#support', label: 'Feed the Duck', emo: '🍞' },
+  { href: '/supporters', label: 'The Pond', icon: '/img/pond/chick-4.webp' },
+];
 ---
 <!doctype html>
 <html lang="en">
@@ -24,23 +38,15 @@ const year = new Date().getFullYear();
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/img/apple-touch-icon.png" />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
-    <meta property="og:image" content={new URL('/sprites/kugo/icon.png', SITE.url).href} />
-    <meta name="theme-color" content="#f6c344" />
+    <meta property="og:image" content={new URL('/img/hug.webp', SITE.url).href} />
+    <meta name="theme-color" content="#008080" />
     {noindex && <meta name="robots" content="noindex" />}
-    <script is:inline define:vars={{ chars: CHARACTERS.map((c) => c.id), def: DEFAULT_CHARACTER }}>
-      // Apply the saved skin before paint so Kugo doesn't flash the wrong colour.
-      try {
-        const s = localStorage.getItem('kugo-skin');
-        document.documentElement.dataset.skin = chars.includes(s) ? s : def;
-      } catch {
-        document.documentElement.dataset.skin = def;
-      }
-    </script>
   </head>
   <body>
-    <!-- SVG filter used by .crayon to make borders look hand-drawn -->
+    <!-- SVG filter that makes borders look like crayon -->
     <svg width="0" height="0" style="position:absolute" aria-hidden="true">
       <filter id="crayon-edge" x="-5%" y="-5%" width="110%" height="110%">
         <feTurbulence type="fractalNoise" baseFrequency="0.035 0.06" numOctaves="2" seed="4" result="warp" />
@@ -51,50 +57,84 @@ const year = new Date().getFullYear();
       </filter>
     </svg>
 
-    <header class="site-header wrap">
-      <div class="top">
-        <a class="logo" href="/" aria-label="Vitrua home">
-          <img class="skin-icon" src="/sprites/kugo/icon.png" alt="" width="54" height="54" />
-          <span><b>Vitrua</b><small>est. {year} · a duck's-eye view of the world</small></span>
-        </a>
-        <nav class="main" aria-label="Main">
-          <a href="/#journey">Journey</a>
-          <a href="/#videos">Videos</a>
-          <a href="/#drops">Bulletin</a>
-          <a href="/#support">Support</a>
-        </nav>
+    <header class="page">
+      <div class="desk-top">
+        <a href="/" aria-label="Vitrua.top home"><img class="desk-logo" src="/img/logo.webp" alt="" width="72" height="70" /></a>
+        <div>
+          {compact ? <p class="wordart">Vitrua<span class="alt2">.top</span></p> : <h1 class="wordart">Vitrua<span class="alt2">.top</span></h1>}
+          {compact && title ? <h1 class="page-title">{title}</h1> : <div class="under-construction"><span>🚧 UNDER CONSTRUCTION 🚧</span></div>}
+        </div>
       </div>
-      <div class="marquee" aria-live="off"><span id="ticker">★ Welcome to Vitrua ★ Kugo the duckling is travelling the world ★ You choose where he goes next ★ Sign the guestbook (coming soon) ★</span></div>
-      <div class="parade" aria-hidden="true">
-        <div class="walker"><div class="sprite" data-anim="walk" style="--size:64px"></div></div>
-      </div>
+      <nav aria-label="Desktop">
+        <ul class="desk-icons">
+          {nav.map((n) => (
+            <li><a href={n.href}>{n.icon ? <img src={n.icon} alt="" width="44" height="44" /> : <span class="emo" aria-hidden="true">{n.emo}</span>}<span>{n.label}</span></a></li>
+          ))}
+        </ul>
+      </nav>
+      <div class="marquee" aria-hidden="true"><span id="ticker">★ Welcome to Vitrua.top ★ Kugo is travelling the world ★ You choose where he goes next ★ Send a cheer to give him a speed boost ★</span></div>
     </header>
 
-    <main class="wrap">
+    <main class="page" id="main">
       <slot />
     </main>
 
-    <footer class="site wrap">
-      <div class="pixel" style="font-size:1.2rem">You are visitor number</div>
-      <div class="counter" id="counter" aria-label="Visitor counter"><span>-</span><span>-</span><span>-</span><span>-</span><span>-</span><span>-</span></div>
+    <footer class="site page">
+      <div class="ui">You are visitor number</div>
+      <div class="counter" id="counter" aria-label="Visitor counter"><span>0</span><span>0</span><span>0</span><span>0</span><span>0</span><span>0</span></div>
       <div class="badges">
-        <span class="badge88" style="--c:var(--duck)">MADE WITH<br />CRAYONS</span>
-        <span class="badge88" style="--c:var(--sky)">BEST VIEWED<br />ANY BROWSER</span>
+        <span class="badge88" style="--c:var(--duck)">KUGO<br />APPROVED</span>
+        <span class="badge88" style="--c:var(--sky)">NETSCAPE<br />NOW! (jk)</span>
         <span class="badge88" style="--c:var(--pink)">NO COOKIES<br />JUST BREAD</span>
         <a class="badge88" style="--c:var(--leaf)" href="https://www.youtube.com/@Vitrua">YOUTUBE<br />@VITRUA</a>
+        <span class="badge88" style="--c:#fff">HTML 98<br />COMPLIANT</span>
+      </div>
+      <div class="webring">
+        <a href="#" data-ring="prev">« prev</a>
+        <span>🦆 The Duckling Webring 🦆</span>
+        <a href="#" data-ring="random">random</a>
+        <a href="#" data-ring="next">next »</a>
       </div>
       <p>
         {SITE.social.map((s, i) => (<>{i > 0 && ' · '}<a href={s.url} rel="me noopener">{s.label}</a></>))}
-        {' · '}<a href="/privacy">Privacy</a>
+        {' · '}<a href="/supporters">The Pond</a>{' · '}<a href="/privacy">Privacy</a>
         {SITE.email && (<>{' · '}<a href={`mailto:${SITE.email}`}>Email</a></>)}
       </p>
-      <p class="pixel" style="color:var(--ink-soft)">© {year} Vitrua · Map © OpenStreetMap contributors · Cities: GeoNames</p>
+      <p class="best-viewed">Best viewed at 800×600 · © {year} Vitrua.top · Map © OpenStreetMap contributors · Cities: GeoNames</p>
     </footer>
 
+    <div class="start-menu" id="start-menu" hidden role="menu" aria-label="Start menu">
+      <div class="side-band">Vitrua<b>98</b></div>
+      <ul>
+        {nav.map((n) => (
+          <li><a role="menuitem" href={n.href}>{n.icon ? <img src={n.icon} alt="" /> : <span class="i" aria-hidden="true">{n.emo}</span>}{n.label}</a></li>
+        ))}
+        <li><hr /></li>
+        <li><a role="menuitem" href="https://www.youtube.com/@Vitrua" rel="noopener"><span class="i" aria-hidden="true">▶️</span>YouTube channel</a></li>
+        <li><a role="menuitem" href="/privacy"><span class="i" aria-hidden="true">🔒</span>Privacy</a></li>
+      </ul>
+    </div>
+
+    <div class="dialog" id="thanks-dialog" role="alertdialog" aria-labelledby="thanks-title" hidden>
+      <div class="titlebar"><span class="t" id="thanks-title">New supporter!</span><button class="x" type="button" aria-label="Close" data-close>×</button></div>
+      <div class="dlg-body"><img id="thanks-img" src="/img/pond/chick-4.webp" alt="" width="64" height="64" /><p id="thanks-text"></p></div>
+      <div class="dlg-btns"><button class="btn" type="button" data-close>OK</button></div>
+    </div>
+
+    <div class="taskbar" role="navigation" aria-label="Taskbar">
+      <button class="btn start-btn" id="start-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="start-menu"><img src="/img/start-icon.png" alt="" width="24" height="24" />Start</button>
+      <div class="task-items" id="task-items">
+        {nav.filter((n) => n.href.startsWith('/#')).map((n) => <a class="btn" href={n.href} data-target={n.href.slice(2)}>{n.label}</a>)}
+      </div>
+      <div class="tray">
+        <span class="hide-sm" title="Kugo status" id="tray-kugo">🦆</span>
+        <span id="clock">--:--</span>
+      </div>
+    </div>
+
     <script>
-      import { applySkin, startCounter } from '../scripts/common';
-      applySkin();
-      startCounter();
+      import { startDesktop } from '../scripts/desktop';
+      startDesktop();
     </script>
   </body>
 </html>

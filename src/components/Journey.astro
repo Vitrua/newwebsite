@@ -1,88 +1,92 @@
 ---
-import { CHARACTERS } from '../data/characters';
+import Window from './Window.astro';
+import { SITE } from '../config';
 ---
-<section id="journey" aria-labelledby="journey-title">
-  <div class="win crayon">
-    <div class="titlebar">
-      <img class="ico skin-icon" src="/sprites/kugo/icon.png" alt="" width="22" height="22" />
-      <span class="title" id="journey-title">kugo_travels.exe: live from the road</span>
-      <span class="btns" aria-hidden="true"><span>_</span><span>□</span><span>×</span></span>
+<div id="journey-tabs" class="tabs" role="tablist" aria-label="Travelers" hidden></div>
+<Window id="journey" title="kugo_travels.exe - Live from the road" icon="/sprites/kugo/icon.png">
+  <Fragment slot="menubar">
+    <details>
+      <summary>View</summary>
+      <div class="menu">
+        <button type="button" id="btn-follow">⌖ Follow the traveler</button>
+        <button type="button" id="btn-overview">🗺 Whole trip</button>
+        <button type="button" id="btn-options">🧭 Next options</button>
+      </div>
+    </details>
+    <details>
+      <summary>Help</summary>
+      <div class="menu">
+        <a href="#cheers">Send a cheer</a>
+        <a href="/supporters">The Pond</a>
+      </div>
+    </details>
+  </Fragment>
+
+  <div class="demo-banner" id="demo-banner" hidden><span>DEMO MODE: the server isn't connected yet, so this is a pretend trip and nothing is saved.</span></div>
+  <p class="msg err" id="journey-error" hidden></p>
+
+  <div class="route-line"><b id="route-from">Venice</b><span aria-hidden="true">· · · ▸ · · ·</span><b id="route-to">…</b></div>
+  <div class="progress" role="progressbar" aria-label="Trip progress"><i id="progress-bar"></i><b id="progress-label">…</b></div>
+
+  <div class="journey-grid">
+    <div class="mapframe">
+      <div id="map" aria-label="Map showing where the travelers are"></div>
+      <div class="paper-overlay" aria-hidden="true"></div>
     </div>
-    <div class="body">
-      <div class="demo-banner" id="demo-banner" hidden><span>DEMO MODE: the server isn't connected yet, so this is a pretend trip and votes are saved only in your browser.</span></div>
-      <p class="sr-only" aria-live="polite" id="journey-error" hidden></p>
-
-      <div class="route-line"><b id="route-from">Venice</b><span aria-hidden="true">· · · ▸ · · ·</span><b id="route-to">…</b></div>
-      <div class="progress" role="progressbar" aria-label="Trip progress"><i id="progress-bar"></i><b id="progress-label">…</b></div>
-
-      <div class="journey-grid">
-        <div class="mapbox crayon" style="position:relative">
-          <div id="map" aria-label="Map showing where Kugo is"></div>
-          <div class="paper-overlay" aria-hidden="true"></div>
-          <div class="map-tools">
-            <button class="btn sky" id="btn-follow" aria-pressed="false" type="button">⌖ Follow Kugo</button>
-            <button class="btn ghost" id="btn-overview" type="button">Whole trip</button>
-          </div>
+    <aside class="side">
+      <div class="panel">
+        <p class="status-line" id="status-line">Loading Kugo…</p>
+        <div class="mode-now" id="mode-now"></div>
+        <div class="ui" id="cd-label" style="font-size:.9rem">Arrives in</div>
+        <div class="countdown" id="countdown" aria-live="off">--</div>
+        <dl>
+          <dt>This trip</dt><dd id="st-leg">-</dd>
+          <dt>Still to go</dt><dd id="st-togo">-</dd>
+          <dt>Total travelled</dt><dd id="st-total">-</dd>
+          <dt>Cities visited</dt><dd id="st-cities">-</dd>
+          <dt>Speed boosts</dt><dd id="st-boost">-</dd>
+        </dl>
+      </div>
+      <div class="postcard" aria-live="polite">
+        <div class="pc-head">
+          <div><small id="pc-heading">Next stop</small><h3 id="pc-city">…</h3><small id="pc-country"></small></div>
+          <div class="stamp" id="pc-stamp" aria-hidden="true">IT</div>
         </div>
-
-        <aside>
-          <div class="statbox crayon">
-            <p class="status-line" id="status-line">Loading Kugo…</p>
-            <div class="pixel" id="cd-label" style="font-size:1.2rem">Arrives in</div>
-            <div class="countdown" id="countdown" aria-live="off">--</div>
-            <dl style="margin-top:.8rem">
-              <dt>This trip</dt><dd id="st-leg">-</dd>
-              <dt>Still to go</dt><dd id="st-togo">-</dd>
-              <dt>Speed</dt><dd id="st-speed">-</dd>
-              <dt>Total waddled</dt><dd id="st-total">-</dd>
-              <dt>Cities visited</dt><dd id="st-cities">-</dd>
-            </dl>
-          </div>
-
-          <div class="postcard" aria-live="polite">
-            <div class="pc-head">
-              <div>
-                <small id="pc-heading">Next stop</small>
-                <h3 id="pc-city">…</h3>
-                <small id="pc-country"></small>
-              </div>
-              <div class="stamp" id="pc-stamp" aria-hidden="true">IT</div>
-            </div>
-            <p id="pc-text"></p>
-            <small id="pc-source"></small>
-          </div>
-
-          <div class="skins" role="group" aria-label="Choose your duck">
-            <span class="pixel" style="font-size:1.15rem">Your duck:</span>
-            {CHARACTERS.map((c) => (
-              <button type="button" data-skin={c.id} aria-pressed="false" title={c.blurb}>
-                <img src={`/sprites/${c.id}/icon.png`} alt="" width="34" height="34" />{c.name}
-              </button>
-            ))}
-          </div>
-        </aside>
+        <p id="pc-text"></p>
+        <small id="pc-source"></small>
       </div>
-    </div>
+      <div class="cheers" id="cheers">
+        <div class="hd"><span>📣 Cheers</span><small>+{SITE.boostMinutes} min speed each</small></div>
+        <form id="cheer-form" novalidate>
+          <input class="field" id="cheer-msg" name="message" maxlength="140" required placeholder="Go Kugo go!" aria-label="Your cheer" />
+          <button class="btn duck" type="submit" id="cheer-submit">Cheer!</button>
+          <input class="field who" id="cheer-name" name="name" maxlength="24" autocomplete="nickname" placeholder="Your name (optional)" aria-label="Your name" />
+        </form>
+        <div id="turnstile-cheer"></div>
+        <div class="msg" id="cheer-status" role="status"></div>
+        <ol id="cheer-list" aria-live="polite"></ol>
+      </div>
+    </aside>
   </div>
 
-  <div class="win crayon" id="vote">
-    <div class="titlebar">
-      <span class="title">where_next.exe: you decide!</span>
-      <span class="btns" aria-hidden="true"><span>_</span><span>□</span><span>×</span></span>
-    </div>
-    <div class="body">
-      <div class="vote-head">
-        <h2 style="font-size:clamp(1.6rem,3vw,2.2rem);margin:0">After <span class="squiggle" id="poll-after">…</span>, Kugo goes to…</h2>
-        <span class="pixel" style="font-size:1.3rem">Polls close in <b id="poll-closes">--</b> · <span id="poll-total">0 votes</span></span>
-      </div>
-      <p style="margin:.4rem 0 0;color:var(--ink-soft)">One vote per person per round. The most votes wins. If nobody votes, Kugo picks one himself. <span class="tag-new blink">NEW!</span></p>
-      <ul class="options" id="options" aria-live="polite"></ul>
-      <div id="turnstile-box"></div>
-      <div class="vote-msg" id="vote-msg" role="status"></div>
-    </div>
+  <Fragment slot="status">
+    <span id="sb-mode">🦆 Ready</span>
+    <span id="sb-togo">-</span>
+    <span class="grow" id="sb-eta">-</span>
+  </Fragment>
+</Window>
+
+<Window id="vote" title="where_next.exe - You decide!" icon="/img/start-icon.png">
+  <div class="vote-head">
+    <h2 class="crayon-h">After <span class="scribble" id="poll-after">…</span>, <span id="poll-who">Kugo</span> goes to…</h2>
+    <span class="ui" style="font-size:.95rem">Polls close in <b id="poll-closes">--</b> · <span id="poll-total">0 votes</span></span>
   </div>
-</section>
+  <ul class="options" id="options" aria-live="polite"></ul>
+  <div id="turnstile-vote"></div>
+  <div class="msg" id="vote-msg" role="status"></div>
+</Window>
 
 <script>
   import '../scripts/journey';
+  import '../scripts/cheers';
 </script>

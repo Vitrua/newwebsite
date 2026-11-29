@@ -1,0 +1,23 @@
+---
+// A Windows-98 style window. Slots: default (body), "menubar", "status" (status bar cells), "before-body".
+interface Props {
+  title: string;
+  icon?: string;
+  id?: string;
+  bodyClass?: string;
+  labelledby?: string;
+}
+const { title, icon = '/img/start-icon.png', id, bodyClass = '' } = Astro.props;
+const titleId = id ? `${id}-title` : undefined;
+---
+<section class="win" id={id} aria-labelledby={titleId} data-window={id}>
+  <div class="titlebar">
+    <img src={icon} alt="" width="18" height="18" />
+    <span class="t" id={titleId}>{title}</span>
+    <span class="ctl" aria-hidden="true"><span>_</span><span>□</span><span>×</span></span>
+  </div>
+  {Astro.slots.has('menubar') && <div class="menubar"><slot name="menubar" /></div>}
+  <slot name="before-body" />
+  <div class={`body ${bodyClass}`}><slot /></div>
+  {Astro.slots.has('status') && <div class="statusbar"><slot name="status" /></div>}
+</section>

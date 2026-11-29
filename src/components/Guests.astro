@@ -1,0 +1,20 @@
+---
+import Window from './Window.astro';
+import { GUESTS } from '../data/guests';
+---
+<Window id="guests" title="friends_of_the_pond.htm - Guests" icon="/img/guest-vitrua.webp">
+  <h2 class="crayon-h">🎤 Guests on the <span class="scribble">show</span></h2>
+  <div class="guests">
+    {GUESTS.map((g) => {
+      const Tag = g.link ? 'a' : 'div';
+      return (
+        <Tag class="guest" href={g.link} rel={g.link ? 'noopener' : undefined} target={g.link ? '_blank' : undefined}>
+          <div class="ph"><img src={g.image} alt={g.name} loading="lazy" /></div>
+          <b>{g.name}</b>
+          <small>{g.role}{g.linkLabel && ` · ${g.linkLabel} ↗`}</small>
+        </Tag>
+      );
+    })}
+    <div class="guest empty" aria-hidden="true">Next guest: you?</div>
+  </div>
+</Window>

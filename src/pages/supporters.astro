@@ -1,0 +1,64 @@
+---
+import Base from '../layouts/Base.astro';
+import Window from '../components/Window.astro';
+import { SITE } from '../config';
+const icon: Record<string, string> = { tip: '/img/pond/chick-1.webp', member: '/img/pond/turtle-6.webp' };
+---
+<Base title="The Pond" description="Thank you!" compact>
+  <Window id="pond" title="the_pond.exe - Thank you!" icon="/img/pond/chick-4.webp">
+    <div class="support-grid" style="align-items:center">
+      <h2 class="crayon-h" style="font-size:clamp(2rem,5vw,3rem)">Thank <span class="scribble">you!</span> 💛</h2>
+      <img src="/img/hug.webp" alt="" width="260" height="171" />
+    </div>
+    <div class="demo-banner" id="pond-demo" hidden><span>DEMO MODE</span></div>
+    <div class="pond" id="pond-water" aria-live="polite"><p class="ui">…</p></div>
+    <Fragment slot="status"><span class="grow" id="pond-status">…</span></Fragment>
+  </Window>
+
+  <Window id="join" title="join_the_pond.exe" icon="/img/start-icon.png">
+    <div class="support">
+      {SITE.support.map((s) => (
+        <div class="card crayon-box" style={s.kind === 'member' ? '--c:var(--title2)' : ''}>
+          <h3><img src={icon[s.kind]} alt="" />{s.label}</h3>
+          {s.blurb && <p style="margin:0">{s.blurb}</p>}
+          {s.url ? <a class={`btn ${s.kind === 'member' ? 'sky' : 'duck'}`} href={s.url} rel="noopener" target="_blank" style="margin-top:auto">{s.cta}</a>
+                 : <span class="soon">🚧 coming soon 🚧</span>}
+        </div>
+      ))}
+    </div>
+  </Window>
+
+  <script>
+    import { DEMO, api, escapeHtml } from '../scripts/common';
+    interface S { name: string | null; kind: 'big' | 'small'; sticker: string; since: number }
+    const DEMO_POND: S[] = [
+      { name: 'Giulia', kind: 'big', sticker: 'turtle-6', since: 1 }, { name: null, kind: 'big', sticker: 'chick-8', since: 2 },
+      { name: 'Marco', kind: 'small', sticker: 'chick-4', since: 3 }, { name: null, kind: 'small', sticker: 'turtle-2', since: 4 },
+      { name: 'Sam', kind: 'small', sticker: 'chick-6', since: 5 }, { name: null, kind: 'small', sticker: 'turtle-4', since: 6 },
+    ];
+    const valid = /^(chick|turtle)-[1-8]$/;
+    async function fill() {
+      const water = document.getElementById('pond-water')!;
+      let list: S[];
+      try {
+        list = DEMO ? DEMO_POND : (await api<{ supporters: S[] }>('/api/supporters')).supporters;
+      } catch {
+        water.innerHTML = '<p class="ui">The pond is frozen right now. Try again later.</p>';
+        return;
+      }
+      document.getElementById('pond-demo')!.hidden = !DEMO;
+      water.innerHTML = list.length
+        ? list
+            .map((s, i) => {
+              const sticker = valid.test(s.sticker) ? s.sticker : 'chick-1';
+              const label = s.name ? escapeHtml(s.name) : '';
+              return `<div class="duckling ${s.kind}" style="--d:${((i * 0.37) % 3).toFixed(2)}s"${label ? ` title="${label}"` : ''}>
+                <img src="/img/pond/${sticker}.webp" alt="${label}" />${label ? `<span class="nm">${label}</span>` : ''}</div>`;
+            })
+            .join('')
+        : '<p class="crayon-h" style="text-align:center">🥺</p>';
+      document.getElementById('pond-status')!.textContent = `${list.length} in the pond`;
+    }
+    fill();
+  </script>
+</Base>

@@ -2,29 +2,35 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { SITE } from '../config';
 import facts from '../data/facts.json';
-import type { Anim } from '../data/characters';
-import { API, DEMO, api, countryName, escapeHtml, flag, fmtDuration, fmtShort, setAnim, setSkin } from './common';
+import { characterById, type Anim } from '../data/characters';
+import { DEMO, MODE_ICON, MODE_LABEL, api, bus, countryName, escapeHtml, flag, fmtDuration, fmtShort, setAnim } from './common';
+import { clearTurnstile, turnstileToken } from './turnstile';
 
 // ───────── types (mirror the Worker's /api/state) ─────────
 interface City { id: number; name: string; cc: string; lat: number; lon: number; pop: number }
-interface Option { city: City; distanceKm: number; bearing: number; compass: string; votes: number }
-interface State {
-  now: number;
-  speedKmh: number;
-  leg: { id: number; from: City; to: City; departAt: number; arriveAt: number; distanceKm: number; chosenBy: string; waiting: boolean };
+interface Segment { mode: 'walk' | 'swim' | 'fly'; d0: number; d1: number; t0: number; t1: number }
+interface Option { city: City; distanceKm: number; bearing: number; compass: string; hours: number; crossing: boolean; modes: Record<string, number>; votes: number }
+interface Traveler {
+  id: string;
+  name: string;
+  speeds: { walk: number; swim: number; fly: number };
+  leg: { id: number; from: City; to: City; departAt: number; arriveAt: number; boostMs: number; distanceKm: number; chosenBy: string; waiting: boolean; segments: Segment[] };
   poll: { closesAt: number; options: Option[]; totalVotes: number; myVote: number | null };
   stops: { city: City; arrivedAt: number; chosenBy?: string }[];
-  stats: { kmTravelled: number; citiesVisited: number };
-  turnstile: boolean;
+  stats: { kmTravelledBefore: number; citiesVisited: number };
+  boosts: Boost[];
 }
+interface Boost { id: number; legId: number; kind: 'cheer' | 'supporter'; name: string | null; ms: number; windowMs: number; at: number }
+interface State { now: number; travelers: Traveler[]; turnstile: boolean }
+interface Cheer { id: number; traveler: string; name: string; message: string; createdAt: number }
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const HOUR = 3600e3;
 
 // ───────── geo helpers ─────────
 const rad = (d: number) => (d * Math.PI) / 180;
 const deg = (r: number) => (r * 180) / Math.PI;
-function interp(a: City, b: City, t: number): [number, number] {
-  // great-circle interpolation
+function interp(a: { lat: number; lon: number }, b: { lat: number; lon: number }, t: number): [number, number] {
   const φ1 = rad(a.lat), λ1 = rad(a.lon), φ2 = rad(b.lat), λ2 = rad(b.lon);
   const d = 2 * Math.asin(Math.sqrt(Math.sin((φ2 - φ1) / 2) ** 2 + Math.cos(φ1) * Math.cos(φ2) * Math.sin((λ2 - λ1) / 2) ** 2));
   if (d < 1e-9) return [a.lat, a.lon];
@@ -34,50 +40,112 @@ function interp(a: City, b: City, t: number): [number, number] {
   const z = A * Math.sin(φ1) + B * Math.sin(φ2);
   return [deg(Math.atan2(z, Math.hypot(x, y))), deg(Math.atan2(y, x))];
 }
-const arc = (a: City, b: City, n = 24) => Array.from({ length: n + 1 }, (_, i) => interp(a, b, i / n));
+const arc = (a: City, b: City, t0 = 0, t1 = 1, n = 20) => Array.from({ length: n + 1 }, (_, i) => interp(a, b, t0 + ((t1 - t0) * i) / n));
 
 // ───────── demo data (used until SITE.apiUrl is set) ─────────
-const DEMO_CITIES: Record<string, City> = {
-  venice: { id: 3164603, name: 'Venice', cc: 'IT', lat: 45.4371, lon: 12.3326, pop: 51298 },
-  padova: { id: 3171728, name: 'Padova', cc: 'IT', lat: 45.408, lon: 11.8859, pop: 203725 },
-};
-const DEMO_OPTIONS: [City, number, number, string][] = [
-  [{ id: 3182297, name: 'Bassano del Grappa', cc: 'IT', lat: 45.7666, lon: 11.7274, pop: 38224 }, 42, 343, 'N'],
-  [{ id: 3168843, name: 'Rovigo', cc: 'IT', lat: 45.0698, lon: 11.7902, pop: 39347 }, 38, 192, 'S'],
-  [{ id: 3181928, name: 'Bologna', cc: 'IT', lat: 44.4938, lon: 11.3387, pop: 366133 }, 112, 203, 'SW'],
-  [{ id: 3164527, name: 'Verona', cc: 'IT', lat: 45.4299, lon: 10.9844, pop: 219103 }, 71, 272, 'W'],
-  [{ id: 3164419, name: 'Vicenza', cc: 'IT', lat: 45.5467, lon: 11.5475, pop: 107129 }, 30, 299, 'NW'],
+const VENICE: City = { id: 3164603, name: 'Venice', cc: 'IT', lat: 45.4371, lon: 12.3326, pop: 51298 };
+const PADOVA: City = { id: 3171728, name: 'Padova', cc: 'IT', lat: 45.408, lon: 11.8859, pop: 203725 };
+const DEMO_OPTIONS: Option[] = [
+  { city: { id: 3182297, name: 'Bassano del Grappa', cc: 'IT', lat: 45.7666, lon: 11.7274, pop: 38224 }, distanceKm: 42, bearing: 343, compass: 'N', hours: 8.8, crossing: false, modes: { walk: 42 }, votes: 4 },
+  { city: { id: 3164419, name: 'Vicenza', cc: 'IT', lat: 45.5467, lon: 11.5475, pop: 107129 }, distanceKm: 30, bearing: 299, compass: 'NW', hours: 6.3, crossing: false, modes: { walk: 30 }, votes: 3 },
+  { city: { id: 3164527, name: 'Verona', cc: 'IT', lat: 45.4299, lon: 10.9844, pop: 219103 }, distanceKm: 71, bearing: 272, compass: 'W', hours: 14.8, crossing: false, modes: { walk: 71 }, votes: 5 },
+  { city: { id: 3181928, name: 'Bologna', cc: 'IT', lat: 44.4938, lon: 11.3387, pop: 366133 }, distanceKm: 112, bearing: 203, compass: 'SW', hours: 23.3, crossing: false, modes: { walk: 112 }, votes: 6 },
+  { city: { id: 3168843, name: 'Rovigo', cc: 'IT', lat: 45.0698, lon: 11.7902, pop: 39347 }, distanceKm: 38, bearing: 192, compass: 'S', hours: 7.9, crossing: false, modes: { walk: 38 }, votes: 2 },
 ];
-const DEMO_VOTES = [4, 2, 6, 5, 3];
 function demoState(): State {
   const now = Date.now();
-  const hour = 3600e3;
-  const start = Math.floor(now / (24 * hour)) * 24 * hour; // stable within a day
-  const departAt = start - 4 * hour;
   let mine: number | null = null;
-  try { mine = Number(localStorage.getItem('demo-vote')) || null; } catch {}
-  const options = DEMO_OPTIONS.map(([city, distanceKm, bearing, compass], i) => ({ city, distanceKm, bearing, compass, votes: DEMO_VOTES[i] + (mine === city.id ? 1 : 0) }));
-  const progress = Math.min(1, (now - departAt) / (17.5 * hour));
+  let boosts: Boost[] = [];
+  let departAt = now - 1.1 * HOUR;
+  try {
+    mine = Number(localStorage.getItem('demo-vote')) || null;
+    boosts = JSON.parse(localStorage.getItem('demo-boosts') || '[]');
+    const saved = Number(localStorage.getItem('demo-depart'));
+    if (saved && now - saved < 7 * HOUR) departAt = saved;
+    else localStorage.setItem('demo-depart', String(departAt));
+  } catch {}
+  // Venice → Padova: walk out of town, swim across the lagoon, waddle the rest.
+  const km = [2.1, 3.85, 29.05];
+  const modes: Segment['mode'][] = ['walk', 'swim', 'walk'];
+  const sp = { walk: 4.8, swim: 2.5, fly: 35 };
+  const hrs = km.map((k, i) => k / sp[modes[i]]);
+  const total = hrs.reduce((a, b) => a + b, 0);
+  let acc = 0, dacc = 0;
+  const segments = km.map((k, i) => {
+    const s = { mode: modes[i], d0: dacc / 35, d1: (dacc + k) / 35, t0: acc / total, t1: (acc + hrs[i]) / total };
+    acc += hrs[i]; dacc += k;
+    return s;
+  });
+  const options = DEMO_OPTIONS.map((o) => ({ ...o, votes: o.votes + (mine === o.city.id ? 1 : 0) }));
+  const boostMs = Math.min(boosts.reduce((a, b) => a + b.ms, 0), total * HOUR * 0.5);
   return {
     now,
-    speedKmh: 2,
-    leg: { id: 2, from: DEMO_CITIES.venice, to: DEMO_CITIES.padova, departAt, arriveAt: departAt + 17.5 * hour, distanceKm: 35, chosenBy: 'vote', waiting: false },
-    poll: { closesAt: departAt + 17.5 * hour, options, totalVotes: options.reduce((a, o) => a + o.votes, 0), myVote: mine },
-    stops: [{ city: DEMO_CITIES.venice, arrivedAt: departAt - 24 * hour }],
-    stats: { kmTravelled: Math.round(35 * progress * 10) / 10, citiesVisited: 1 },
     turnstile: false,
+    travelers: [{
+      id: 'kugo', name: 'Kugo', speeds: sp,
+      leg: { id: 2, from: VENICE, to: PADOVA, departAt, arriveAt: departAt + total * HOUR - boostMs, boostMs, distanceKm: 35, chosenBy: 'vote', waiting: false, segments },
+      poll: { closesAt: departAt + total * HOUR - boostMs, options, totalVotes: options.reduce((a, o) => a + o.votes, 0), myVote: mine },
+      stops: [{ city: VENICE, arrivedAt: departAt - 24 * HOUR }],
+      stats: { kmTravelledBefore: 0, citiesVisited: 1 },
+      boosts: boosts.filter((b) => now - b.at < 15 * 60e3),
+    }],
   };
+}
+
+/** Demo only: pretend a boost happened (cheer or new supporter). */
+function demoBoost(kind: Boost['kind'], name: string | null) {
+  try {
+    const list: Boost[] = JSON.parse(localStorage.getItem('demo-boosts') || '[]');
+    list.push({ id: Date.now(), legId: 2, kind, name, ms: (kind === 'cheer' ? SITE.boostMinutes : 60) * 60e3, windowMs: kind === 'cheer' ? 6000 : 10 * 60e3, at: Date.now() });
+    localStorage.setItem('demo-boosts', JSON.stringify(list.slice(-20)));
+  } catch {}
 }
 
 // ───────── state ─────────
 let state: State | null = null;
-let clockSkew = 0; // server time - local time
-const now = () => Date.now() + clockSkew;
+let selected = 'kugo';
+let skew = 0;
+const now = () => Date.now() + skew;
+const sel = () => state?.travelers.find((t) => t.id === selected) ?? state?.travelers[0] ?? null;
+
+/** Where is a traveler right now? Returns distance fraction, mode, lat/lon. */
+function where(t: Traveler, at = now()) {
+  const { leg } = t;
+  if (leg.waiting || !leg.segments.length) return { d: 0, mode: 'idle' as Anim, pos: [leg.from.lat, leg.from.lon] as [number, number], f: 0 };
+  const f = Math.min(1, Math.max(0, (at - leg.departAt) / (leg.arriveAt - leg.departAt)));
+  let seg = leg.segments[leg.segments.length - 1];
+  for (const s of leg.segments) if (f <= s.t1) { seg = s; break; }
+  const local = seg.t1 > seg.t0 ? (f - seg.t0) / (seg.t1 - seg.t0) : 1;
+  let d = seg.d0 + local * (seg.d1 - seg.d0);
+  const rp = ramps.get(t.id);
+  if (rp && at < rp.start + rp.dur) {
+    const k = (at - rp.start) / rp.dur;
+    d = rp.from + (d - rp.from) * (1 - (1 - k) ** 3); // ease-out: the traveler visibly speeds up
+  }
+  return { d, mode: seg.mode as Anim, pos: interp(leg.from, leg.to, d), f };
+}
 
 async function load() {
   try {
+    const prev = state;
     const s = DEMO ? demoState() : await api<State>('/api/state');
-    clockSkew = DEMO ? 0 : s.now - Date.now();
+    skew = DEMO ? 0 : s.now - Date.now();
+    for (const t of s.travelers) {
+      const fresh = t.boosts.filter((b) => !seenBoosts.has(b.id));
+      fresh.forEach((b) => seenBoosts.add(b.id));
+      if (!prev) {
+        // just arrived on the page: thank a supporter from the last couple of minutes
+        const recent = fresh.filter((b) => b.kind === 'supporter' && now() - b.at < 120e3).pop();
+        if (recent) queueMicrotask(() => thank(t.id, recent.name));
+        continue;
+      }
+      const old = prev.travelers.find((x) => x.id === t.id);
+      if (!fresh.length || !old || old.leg.id !== t.leg.id) continue;
+      const supporter = fresh.filter((b) => b.kind === 'supporter').pop();
+      ramps.set(t.id, { from: where(old).d, start: now(), dur: supporter ? 45000 : 5000 });
+      tempAnim.set(t.id, { anim: 'run', until: now() + (supporter ? 45000 : 5000) });
+      if (supporter) queueMicrotask(() => thank(t.id, supporter.name));
+    }
     state = s;
     $('journey-error').hidden = true;
     render();
@@ -91,166 +159,261 @@ async function load() {
 
 // ───────── map ─────────
 let map: L.Map;
-let kugoMarker: L.Marker;
-let doneLine: L.Polyline, todoLine: L.Polyline, pastLine: L.Polyline;
-let stopsLayer: L.LayerGroup, candLayer: L.LayerGroup, destMarker: L.Marker | null = null;
+interface Layers { marker: L.Marker; done: L.Polyline; todo: L.Polyline; past: L.Polyline; stops: L.LayerGroup }
+const layers = new Map<string, Layers>();
+let candLayer: L.LayerGroup;
+let destMarker: L.Marker | null = null;
 let follow = false;
-let fittedLeg = -1;
+let fittedKey = '';
 
 function initMap() {
-  map = L.map('map', { worldCopyJump: true, zoomControl: true, attributionControl: true, scrollWheelZoom: false }).setView([45.43, 12.33], 9);
+  map = L.map('map', { worldCopyJump: true, scrollWheelZoom: false }).setView([45.43, 12.33], 9);
   L.tileLayer(SITE.map.tiles, { maxZoom: SITE.map.maxZoom, attribution: SITE.map.attribution }).addTo(map);
   map.on('click', () => map.scrollWheelZoom.enable());
   map.on('dragstart', () => setFollow(false));
-  pastLine = L.polyline([], { color: '#3b2a20', weight: 4, opacity: 0.8, lineCap: 'round' }).addTo(map);
-  doneLine = L.polyline([], { color: '#f29a2e', weight: 5, opacity: 0.95, lineCap: 'round' }).addTo(map);
-  todoLine = L.polyline([], { color: '#3b2a20', weight: 3, opacity: 0.7, dashArray: '2 10', lineCap: 'round' }).addTo(map);
-  stopsLayer = L.layerGroup().addTo(map);
   candLayer = L.layerGroup().addTo(map);
+  new ResizeObserver(() => map.invalidateSize()).observe($('map'));
+}
+
+function layersFor(t: Traveler): Layers {
+  let l = layers.get(t.id);
+  if (l) return l;
+  const color = characterById(t.id).color;
   const icon = L.divIcon({
-    className: 'kugo-marker',
-    html: '<div class="bubble">Quack!</div><div class="sprite" data-anim="walk" role="img" aria-label="Kugo"></div>',
+    className: 'traveler-marker',
+    html: `<div class="bubble"></div><div class="sprite" data-anim="walk" data-character="${t.id}" role="img" aria-label="${escapeHtml(t.name)}"></div>`,
     iconSize: [64, 64],
     iconAnchor: [32, 58],
   });
-  kugoMarker = L.marker([45.43, 12.33], { icon, zIndexOffset: 1000, keyboard: false }).addTo(map);
-  kugoMarker.on('click', () => flap());
-  new ResizeObserver(() => map.invalidateSize()).observe(document.getElementById('map')!);
+  l = {
+    past: L.polyline([], { color: '#2b1d14', weight: 4, opacity: 0.75, lineCap: 'round' }).addTo(map),
+    done: L.polyline([], { color, weight: 5, opacity: 0.95, lineCap: 'round' }).addTo(map),
+    todo: L.polyline([], { color: '#2b1d14', weight: 3, opacity: 0.7, dashArray: '2 10', lineCap: 'round' }).addTo(map),
+    stops: L.layerGroup().addTo(map),
+    marker: L.marker([t.leg.from.lat, t.leg.from.lon], { icon, zIndexOffset: 1000, keyboard: false }).addTo(map),
+  };
+  l.marker.on('click', () => {
+    selected = t.id;
+    render();
+    say(t.id, QUACKS[(Math.random() * QUACKS.length) | 0], 2500, 'fly');
+  });
+  layers.set(t.id, l);
+  return l;
 }
+const markerEl = (id: string) => layers.get(id)?.marker.getElement() as HTMLElement | undefined;
+const spriteEl = (id: string) => markerEl(id)?.querySelector<HTMLElement>('.sprite') ?? null;
 
-const kugoEl = () => kugoMarker.getElement() as HTMLElement | null;
-const kugoSprite = () => kugoEl()?.querySelector<HTMLElement>('.sprite') ?? null;
-let tempAnimUntil = 0;
-function baseAnim(): Anim {
-  if (!state) return 'idle';
-  if (state.leg.waiting) return Math.floor(now() / 20000) % 2 ? 'swim' : 'idle';
-  return 'walk';
-}
-function updateAnim() {
-  const sp = kugoSprite();
-  if (!sp || now() < tempAnimUntil) return;
-  const want = baseAnim();
-  if (sp.dataset.anim !== want || !sp.style.backgroundImage) setAnim(sp, want);
-}
-function playFor(anim: Anim, ms: number, say?: string) {
-  const sp = kugoSprite();
-  if (!sp) return;
-  setAnim(sp, anim);
-  tempAnimUntil = now() + ms;
-  const el = kugoEl();
-  if (say && el) {
-    el.querySelector('.bubble')!.textContent = say;
-    el.classList.add('talk');
-    setTimeout(() => el.classList.remove('talk'), ms);
-  }
-  setTimeout(updateAnim, ms + 50);
-}
+// ───────── animation: speech bubbles, speed-ups, thank-yous ─────────
+const tempAnim = new Map<string, { anim: Anim; until: number }>();
+const ramps = new Map<string, { from: number; start: number; dur: number }>();
+const seenBoosts = new Set<number>();
 const QUACKS = ['Quack!', 'Hi!', 'Weee!', 'Are we there yet?', 'Snack break?', '*waddle waddle*'];
-function flap() {
-  playFor('fly', 2400, QUACKS[Math.floor(Math.random() * QUACKS.length)]);
-}
-function randomFidget() {
-  if (state && !state.leg.waiting && now() >= tempAnimUntil && !document.hidden) playFor('run', 2200);
-  setTimeout(randomFidget, 25000 + Math.random() * 30000);
+
+function say(id: string, html: string, ms: number, anim?: Anim) {
+  const el = markerEl(id);
+  if (!el) return;
+  el.querySelector('.bubble')!.innerHTML = html;
+  el.classList.add('talk');
+  clearTimeout((el as any)._talk);
+  (el as any)._talk = setTimeout(() => el.classList.remove('talk'), ms);
+  if (anim) tempAnim.set(id, { anim, until: now() + ms });
 }
 
-function kugoPos(): [number, number] {
-  const s = state!;
-  const t = s.leg.waiting ? 0 : Math.min(1, Math.max(0, (now() - s.leg.departAt) / (s.leg.arriveAt - s.leg.departAt)));
-  return interp(s.leg.from, s.leg.to, t);
+/** Is a supporter "turbo" running right now? Returns the boost or null. */
+function turbo(t: Traveler) {
+  return t.boosts.filter((b) => b.kind === 'supporter' && now() < b.at + b.windowMs).pop() ?? null;
 }
 
+const thanksLine = (name: string | null) => (name ? `Thank you, ${escapeHtml(name)}! 💛` : 'Thank you, kind friend! 💛');
+
+function thank(travelerId: string, name: string | null) {
+  say(travelerId, thanksLine(name), 9000);
+  const dlg = document.getElementById('thanks-dialog');
+  if (dlg) {
+    document.getElementById('thanks-text')!.innerHTML = `${name ? `<b>${escapeHtml(name)}</b>` : 'Someone'} joined the pond! 🎉`;
+    (document.getElementById('thanks-img') as HTMLImageElement).src = `/img/pond/${['chick-4', 'turtle-6', 'chick-2', 'turtle-2'][(Math.random() * 4) | 0]}.webp`;
+    dlg.hidden = false;
+    clearTimeout((dlg as any)._t);
+    (dlg as any)._t = setTimeout(() => (dlg.hidden = true), 12000);
+  }
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    for (let i = 0; i < 40; i++) {
+      const c = document.createElement('span');
+      c.className = 'confetti';
+      c.textContent = ['🎉', '✨', '💛', '🦆', '🐢', '⭐'][(Math.random() * 6) | 0];
+      c.style.left = `${Math.random() * 100}vw`;
+      c.style.animationDuration = `${2.5 + Math.random() * 2.5}s`;
+      c.style.animationDelay = `${Math.random() * 0.8}s`;
+      document.body.appendChild(c);
+      setTimeout(() => c.remove(), 6000);
+    }
+  }
+}
+document.addEventListener('click', (e) => {
+  if ((e.target as HTMLElement).closest('#thanks-dialog [data-close]')) document.getElementById('thanks-dialog')!.hidden = true;
+});
+
+function updateAnim(t: Traveler, mode: Anim) {
+  const sp = spriteEl(t.id);
+  if (!sp) return;
+  const temp = tempAnim.get(t.id);
+  let want: Anim = temp && now() < temp.until ? temp.anim : mode;
+  if (want === 'walk' && turbo(t)) want = 'run';
+  if (want === 'idle' && t.leg.waiting && Math.floor(now() / 20000) % 3 === 2) want = 'swim';
+  if (sp.dataset.anim !== want || !sp.style.backgroundImage) setAnim(sp, want, t.id);
+}
+
+// cheers float above the traveler now and then; a new cheer makes him sprint
+let cheers: Cheer[] = [];
+bus.addEventListener('cheers', (e) => (cheers = (e as CustomEvent<Cheer[]>).detail));
+bus.addEventListener('cheer', async (e) => {
+  const c = (e as CustomEvent<Cheer>).detail;
+  const t = state?.travelers.find((x) => x.id === c.traveler) ?? sel();
+  if (!t) return;
+  if (DEMO) demoBoost('cheer', c.name);
+  await load(); // picks up the new boost → speed-up animation
+  say(t.id, `<b>${escapeHtml(c.name)}:</b>${escapeHtml(c.message)}`, 7000);
+});
+function randomBubble() {
+  const t = sel();
+  const el = t && markerEl(t.id);
+  if (t && el && !document.hidden && !el.classList.contains('talk')) {
+    const tb = turbo(t);
+    if (tb) say(t.id, thanksLine(tb.name), 6500);
+    else if (cheers.length) {
+      const c = cheers[(Math.random() * Math.min(cheers.length, 20)) | 0];
+      say(t.id, `<b>${escapeHtml(c.name)}:</b>${escapeHtml(c.message)}`, 6500);
+    }
+  }
+  setTimeout(randomBubble, 14000 + Math.random() * 8000);
+}
+
+// ───────── drawing ─────────
 function setFollow(on: boolean) {
   follow = on;
-  $('btn-follow').setAttribute('aria-pressed', String(on));
-  if (on && state) map.setView(kugoPos(), Math.max(map.getZoom(), 11), { animate: true });
+  $('btn-follow').textContent = `${on ? '✔' : '⌖'} Follow the traveler`;
+  const t = sel();
+  if (on && t) map.setView(where(t).pos, Math.max(map.getZoom(), 11), { animate: true });
 }
 
-function drawMap() {
+function drawStatic() {
   const s = state!;
-  // past legs
-  const past: [number, number][] = [];
-  for (let i = 1; i < s.stops.length; i++) past.push(...arc(s.stops[i - 1].city, s.stops[i].city, 12));
-  pastLine.setLatLngs(past);
-  stopsLayer.clearLayers();
-  s.stops.forEach((st) => {
-    L.marker([st.city.lat, st.city.lon], { icon: L.divIcon({ className: '', html: '<div class="dot-marker"></div>', iconSize: [14, 14], iconAnchor: [7, 7] }) })
-      .bindTooltip(`${flag(st.city.cc)} ${escapeHtml(st.city.name)}`, { direction: 'top' })
-      .addTo(stopsLayer);
-  });
-  if (!s.leg.waiting) {
-    L.marker([s.leg.from.lat, s.leg.from.lon], { icon: L.divIcon({ className: '', html: '<div class="dot-marker"></div>', iconSize: [14, 14], iconAnchor: [7, 7] }) }).addTo(stopsLayer);
+  for (const t of s.travelers) {
+    const l = layersFor(t);
+    const past: [number, number][] = [];
+    for (let i = 1; i < t.stops.length; i++) past.push(...arc(t.stops[i - 1].city, t.stops[i].city, 0, 1, 12));
+    l.past.setLatLngs(past);
+    l.stops.clearLayers();
+    for (const st of [...t.stops.map((x) => x.city), ...(t.leg.waiting ? [] : [t.leg.from])]) {
+      L.marker([st.lat, st.lon], { icon: L.divIcon({ className: '', html: '<div class="dot-marker"></div>', iconSize: [14, 14], iconAnchor: [7, 7] }) })
+        .bindTooltip(`${flag(st.cc)} ${escapeHtml(st.name)}`, { direction: 'top' })
+        .addTo(l.stops);
+    }
   }
-  // destination + candidates
+  // destination + candidates for the selected traveler
+  const t = sel()!;
   destMarker?.remove();
-  destMarker = L.marker([s.leg.to.lat, s.leg.to.lon], {
-    icon: L.divIcon({ className: '', html: `<div class="dot-marker dest"></div><span class="stamp-marker">${escapeHtml(s.leg.to.name)}</span>`, iconSize: [16, 16], iconAnchor: [8, 8] }),
+  destMarker = L.marker([t.leg.to.lat, t.leg.to.lon], {
+    icon: L.divIcon({ className: '', html: `<div class="dot-marker dest"></div><span class="stamp-marker">${escapeHtml(t.leg.to.name)}</span>`, iconSize: [16, 16], iconAnchor: [8, 8] }),
   }).addTo(map);
   candLayer.clearLayers();
-  s.poll.options.forEach((o) => {
-    L.polyline(arc(s.leg.to, o.city, 10), { color: '#2f6fb7', weight: 2, opacity: 0.5, dashArray: '4 8' }).addTo(candLayer);
+  for (const o of t.poll.options) {
+    L.polyline(arc(t.leg.to, o.city, 0, 1, 10), { color: o.crossing ? '#1084d0' : '#000080', weight: 2, opacity: 0.55, dashArray: '4 8' }).addTo(candLayer);
     L.marker([o.city.lat, o.city.lon], { icon: L.divIcon({ className: '', html: '<div class="dot-marker cand"></div>', iconSize: [12, 12], iconAnchor: [6, 6] }) })
-      .bindTooltip(`Option: ${escapeHtml(o.city.name)}`, { direction: 'top' })
+      .bindTooltip(`Option: ${escapeHtml(o.city.name)}${o.crossing ? ' ✈️' : ''}`, { direction: 'top' })
       .addTo(candLayer);
-  });
-  if (fittedLeg !== s.leg.id) {
-    fittedLeg = s.leg.id;
-    const b = L.latLngBounds([[s.leg.from.lat, s.leg.from.lon], [s.leg.to.lat, s.leg.to.lon], ...s.poll.options.map((o) => [o.city.lat, o.city.lon] as [number, number])]);
-    map.fitBounds(b.pad(0.15), { maxZoom: 10 });
   }
-  tick();
+  const key = `${t.id}:${t.leg.id}`;
+  if (fittedKey !== key) {
+    fittedKey = key;
+    fitOptions();
+  }
 }
 
-function drawLiveLine() {
-  const s = state!;
-  const pos = kugoPos();
-  const here = { ...s.leg.from, lat: pos[0], lon: pos[1] };
-  doneLine.setLatLngs(s.leg.waiting ? [] : arc(s.leg.from, here, 16));
-  todoLine.setLatLngs(s.leg.waiting ? [] : arc(here, s.leg.to, 16));
-  kugoMarker.setLatLng(pos);
-  const el = kugoEl();
-  if (el) el.classList.toggle('flip', !s.leg.waiting && s.leg.to.lon < pos[1] - 1e-6);
-  if (follow) map.panTo(pos, { animate: false });
+function fitOptions() {
+  const t = sel();
+  if (!t) return;
+  const pts = [[t.leg.from.lat, t.leg.from.lon], [t.leg.to.lat, t.leg.to.lon], ...t.poll.options.map((o) => [o.city.lat, o.city.lon])] as [number, number][];
+  map.fitBounds(L.latLngBounds(pts).pad(0.15), { maxZoom: 10 });
+}
+
+function drawLive() {
+  for (const t of state!.travelers) {
+    const l = layersFor(t);
+    const w = where(t);
+    l.done.setLatLngs(t.leg.waiting ? [] : arc(t.leg.from, t.leg.to, 0, w.d, 16));
+    l.todo.setLatLngs(t.leg.waiting ? [] : arc(t.leg.from, t.leg.to, w.d, 1, 16));
+    l.marker.setLatLng(w.pos);
+    markerEl(t.id)?.classList.toggle('flip', !t.leg.waiting && t.leg.to.lon < w.pos[1] - 1e-6);
+    markerEl(t.id)?.classList.toggle('turbo', Boolean(turbo(t)));
+    updateAnim(t, w.mode);
+    if (follow && t.id === selected) map.panTo(w.pos, { animate: false });
+  }
 }
 
 // ───────── panels ─────────
+function renderTabs() {
+  const box = $('journey-tabs');
+  const ts = state!.travelers;
+  box.hidden = ts.length < 2;
+  if (ts.length < 2) return;
+  box.innerHTML = ts
+    .map((t) => `<button role="tab" aria-selected="${t.id === selected}" data-t="${t.id}"><img src="/sprites/${t.id}/icon.png" alt="">${escapeHtml(t.name)}</button>`)
+    .join('');
+}
+
 function render() {
-  const s = state!;
+  const t = sel();
+  if (!t) return;
+  selected = t.id;
   $('demo-banner').hidden = !DEMO;
-  const { from, to } = s.leg;
+  renderTabs();
+  const { from, to } = t.leg;
   $('route-from').textContent = `${flag(from.cc)} ${from.name}`;
-  $('route-to').textContent = s.leg.waiting ? '???' : `${flag(to.cc)} ${to.name}`;
-  $('status-line').innerHTML = s.leg.waiting
-    ? `Kugo is packing his tiny suitcase in <b>${escapeHtml(from.name)}</b>.`
-    : `Waddling from <b>${escapeHtml(from.name)}</b> to <b>${escapeHtml(to.name)}</b>${s.leg.chosenBy === 'random' ? ' (nobody voted, so he picked it himself)' : s.leg.chosenBy === 'admin' ? ' (special detour!)' : ''}.`;
-  $('cd-label').textContent = s.leg.waiting ? 'Leaves in' : 'Arrives in';
-  $('st-leg').textContent = s.leg.waiting ? '-' : `${s.leg.distanceKm} km`;
-  $('st-speed').textContent = `${s.speedKmh} km/h`;
-  $('st-cities').textContent = String(s.stats.citiesVisited);
-  renderPostcard(s.leg.waiting ? from : to, s.leg.waiting ? 'Greetings from' : 'Next stop');
-  renderPoll();
-  drawMap();
+  $('route-to').textContent = t.leg.waiting ? '???' : `${flag(to.cc)} ${to.name}`;
+  const why = t.leg.chosenBy === 'random' ? ' (nobody voted, so he picked it himself)' : t.leg.chosenBy === 'admin' ? ' (special detour!)' : '';
+  $('status-line').innerHTML = t.leg.waiting
+    ? `${escapeHtml(t.name)} is packing his tiny suitcase in <b>${escapeHtml(from.name)}</b>.`
+    : `${escapeHtml(t.name)} is travelling from <b>${escapeHtml(from.name)}</b> to <b>${escapeHtml(to.name)}</b>${why}.`;
+  $('cd-label').textContent = t.leg.waiting ? 'Leaves in' : 'Arrives in';
+  $('st-leg').textContent = t.leg.waiting ? '-' : `${t.leg.distanceKm} km`;
+  $('st-cities').textContent = String(t.stats.citiesVisited);
+  $('st-boost').textContent = t.leg.boostMs ? `-${Math.round(t.leg.boostMs / 60e3)} min` : '-';
+  $('poll-who').textContent = t.name;
+  renderPostcard(t.leg.waiting ? from : to, t.leg.waiting ? 'Greetings from' : 'Next stop');
+  renderPoll(t);
+  drawStatic();
+  tick();
 }
 
 function tick() {
-  if (!state) return;
-  const s = state;
-  const t = now();
-  const p = s.leg.waiting ? 0 : Math.min(1, Math.max(0, (t - s.leg.departAt) / (s.leg.arriveAt - s.leg.departAt)));
-  $('progress-bar').style.width = `${(s.leg.waiting ? Math.min(1, (t - s.leg.departAt) / (s.leg.arriveAt - s.leg.departAt)) : p) * 100}%`;
-  $('progress-label').textContent = s.leg.waiting ? 'packing…' : `${(p * 100).toFixed(1)}%`;
-  const left = s.leg.arriveAt - t;
+  const t = sel();
+  if (!t) return;
+  const at = now();
+  const w = where(t, at);
+  const left = t.leg.arriveAt - at;
+  const p = t.leg.waiting ? Math.min(1, (at - t.leg.departAt) / (t.leg.arriveAt - t.leg.departAt)) : w.d;
+  $('progress-bar').style.width = `${Math.max(0, p) * 100}%`;
+  $('progress-label').textContent = t.leg.waiting ? 'packing…' : `${(w.d * 100).toFixed(1)}%`;
   $('countdown').textContent = left > 0 ? fmtDuration(left) : 'any second now…';
   $('poll-closes').textContent = left > 0 ? fmtDuration(left) : 'now';
-  const togo = s.leg.waiting ? 0 : s.leg.distanceKm * (1 - p);
-  $('st-togo').textContent = s.leg.waiting ? '-' : `${togo.toFixed(2)} km`;
-  const prevDone = s.stats.kmTravelled - (s.leg.distanceKm || 0) * (s.leg.waiting ? 0 : (s.now - s.leg.departAt) / (s.leg.arriveAt - s.leg.departAt));
-  $('st-total').textContent = `${Math.max(0, prevDone + s.leg.distanceKm * p).toFixed(2)} km`;
-  $('ticker').textContent = s.leg.waiting
-    ? `★ Kugo leaves ${s.leg.from.name} in ${fmtDuration(left)} ★ Vote for his first destination! ★ ${s.poll.totalVotes} votes so far ★ Click Kugo on the map to say hi ★`
-    : `★ Kugo is waddling from ${s.leg.from.name} to ${s.leg.to.name} ★ ${togo.toFixed(1)} km to go ★ Arrives in ${fmtDuration(left)} ★ Vote where he goes after ${s.leg.to.name}! ★ ${s.poll.totalVotes} votes so far ★`;
-  drawLiveLine();
-  updateAnim();
+  const togo = t.leg.waiting ? 0 : t.leg.distanceKm * (1 - w.d);
+  $('st-togo').textContent = t.leg.waiting ? '-' : `${togo.toFixed(2)} km`;
+  $('st-total').textContent = `${(t.stats.kmTravelledBefore + (t.leg.waiting ? 0 : t.leg.distanceKm * w.d)).toFixed(2)} km`;
+  const temp = tempAnim.get(t.id);
+  const shown = temp && at < temp.until ? temp.anim : w.mode;
+  const speed = shown === 'walk' || shown === 'swim' || shown === 'fly' ? ` at ${t.speeds[shown]} km/h` : '';
+  const tb = turbo(t);
+  $('mode-now').innerHTML = `${MODE_LABEL[shown] ?? ''}${tb ? '' : speed}${tb ? ` <span class="pill turbo">TURBO ${fmtDuration(tb.at + tb.windowMs - at)}</span>` : ''}`;
+  $('sb-mode').textContent = `${MODE_LABEL[shown] ?? ''}`;
+  $('sb-togo').textContent = t.leg.waiting ? 'waiting for votes' : `${togo.toFixed(1)} km to go`;
+  $('sb-eta').textContent = left > 0 ? `ETA ${new Date(t.leg.arriveAt).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : 'arriving…';
+  const tray = document.getElementById('tray-kugo');
+  if (tray) tray.textContent = `${MODE_ICON[w.mode] ?? '🧳'} ${t.leg.waiting ? t.leg.from.name : t.leg.to.name}`;
+  $('ticker').textContent = t.leg.waiting
+    ? `★ ${t.name} leaves ${t.leg.from.name} in ${fmtDuration(left)} ★ Vote for his first destination! ★ ${t.poll.totalVotes} votes so far ★ Send a cheer to give him a speed boost ★`
+    : `★ ${t.name} is ${MODE_LABEL[w.mode] ?? 'travelling'} from ${t.leg.from.name} to ${t.leg.to.name} ★ ${togo.toFixed(1)} km to go ★ Arrives in ${fmtDuration(left)} ★ Vote where he goes after ${t.leg.to.name}! ★ Send a cheer = speed boost ★`;
+  drawLive();
   if (left < -1500 && !reloading) {
     reloading = true;
     setTimeout(() => load().finally(() => (reloading = false)), 2000);
@@ -261,8 +424,7 @@ let reloading = false;
 // ───────── postcard facts ─────────
 const factCache = new Map<number, { text: string; source: string } | null>();
 async function wikiFact(c: City) {
-  const tries = [c.name, `${c.name}, ${countryName(c.cc)}`];
-  for (const title of tries) {
+  for (const title of [c.name, `${c.name}, ${countryName(c.cc)}`]) {
     try {
       const r = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}?redirect=true`);
       if (!r.ok) continue;
@@ -288,100 +450,74 @@ async function renderPostcard(c: City, heading: string) {
   $('pc-city').textContent = c.name;
   $('pc-stamp').textContent = c.cc;
   $('pc-country').textContent = `${flag(c.cc)} ${countryName(c.cc)} · pop. ${c.pop.toLocaleString('en')}`;
-  const text = $('pc-text');
-  const src = $('pc-source');
   const own = (facts as Record<string, string>)[String(c.id)];
   if (own) {
-    text.textContent = own;
-    src.textContent = '';
+    $('pc-text').textContent = own;
+    $('pc-source').textContent = '';
     return;
   }
-  text.textContent = 'Looking for a fun fact…';
-  src.textContent = '';
+  $('pc-text').textContent = 'Looking for a fun fact…';
+  $('pc-source').textContent = '';
   if (!factCache.has(c.id)) factCache.set(c.id, await wikiFact(c));
   const f = factCache.get(c.id);
-  if ($('pc-city').textContent !== c.name) return; // changed meanwhile
+  if ($('pc-city').textContent !== c.name) return;
   if (f) {
-    text.textContent = f.text;
-    src.innerHTML = `from <a href="${f.source}" rel="noopener" target="_blank">Wikipedia</a>`;
-  } else text.textContent = `Kugo hasn't found a fun fact about ${c.name} yet. Send him one!`;
+    $('pc-text').textContent = f.text;
+    $('pc-source').innerHTML = `from <a href="${f.source}" rel="noopener" target="_blank">Wikipedia</a>`;
+  } else $('pc-text').textContent = `No fun fact about ${c.name} yet. Send one in!`;
 }
 
 // ───────── poll ─────────
-function renderPoll() {
-  const s = state!;
-  const list = $('options');
-  const voted = s.poll.myVote !== null;
-  const after = s.leg.waiting ? s.leg.from.name : s.leg.to.name;
-  $('poll-after').textContent = after;
-  $('poll-total').textContent = `${s.poll.totalVotes} vote${s.poll.totalVotes === 1 ? '' : 's'}`;
-  list.innerHTML = s.poll.options
+function renderPoll(t: Traveler) {
+  const voted = t.poll.myVote !== null;
+  $('poll-after').textContent = t.leg.waiting ? t.leg.from.name : t.leg.to.name;
+  $('poll-total').textContent = `${t.poll.totalVotes} vote${t.poll.totalVotes === 1 ? '' : 's'}`;
+  $('options').innerHTML = t.poll.options
     .map((o) => {
-      const pct = s.poll.totalVotes ? Math.round((o.votes / s.poll.totalVotes) * 100) : 0;
-      return `<li class="option crayon${s.poll.myVote === o.city.id ? ' mine' : ''}">
+      const pct = t.poll.totalVotes ? Math.round((o.votes / t.poll.totalVotes) * 100) : 0;
+      const modes = Object.entries(o.modes).map(([m, km]) => `<span class="pill ${m}">${MODE_ICON[m]} ${km} km</span>`).join('');
+      return `<li class="option crayon-box${t.poll.myVote === o.city.id ? ' mine' : ''}${o.crossing ? ' sea' : ''}">
+        ${o.crossing ? '<span class="pill sea">✈️ across the sea!</span>' : ''}
         <span class="name">${flag(o.city.cc)} ${escapeHtml(o.city.name)}</span>
-        <span class="meta"><svg class="arrow" viewBox="0 0 24 24" style="transform:rotate(${o.bearing}deg)" aria-hidden="true"><path d="M12 2 L19 20 L12 15 L5 20 Z" fill="#f29a2e" stroke="#3b2a20" stroke-width="2" stroke-linejoin="round"/></svg>${o.compass} · ${o.distanceKm} km · ~${fmtShort((o.distanceKm / s.speedKmh) * 3600e3)}</span>
-        ${voted ? `<span class="bar" title="${o.votes} votes"><i style="width:${pct}%"></i></span><span class="pixel">${o.votes} vote${o.votes === 1 ? '' : 's'} · ${pct}%</span>` : ''}
-        <button class="btn${voted ? ' ghost' : ''}" data-vote="${o.city.id}" ${voted ? 'disabled' : ''}>${s.poll.myVote === o.city.id ? 'Your pick!' : voted ? 'Voted' : 'Go here!'}</button>
+        <span class="meta"><svg class="arrow" viewBox="0 0 24 24" style="transform:rotate(${o.bearing}deg)" aria-hidden="true"><path d="M12 2 L19 20 L12 15 L5 20 Z" fill="#f29a2e" stroke="#2b1d14" stroke-width="2" stroke-linejoin="round"/></svg>${o.compass} · ${o.distanceKm} km · ~${fmtShort(o.hours)}</span>
+        <span class="modes">${modes}</span>
+        ${voted ? `<span class="bar" title="${o.votes} votes"><i style="width:${pct}%"></i></span><span class="ui" style="font-size:.85rem">${o.votes} vote${o.votes === 1 ? '' : 's'} · ${pct}%</span>` : ''}
+        <button class="btn${voted ? '' : ' duck'}" data-vote="${o.city.id}" ${voted ? 'disabled' : ''}>${t.poll.myVote === o.city.id ? '✔ Your pick!' : voted ? 'Voted' : 'Go here!'}</button>
       </li>`;
     })
     .join('');
 }
 
-let tsLoaded: Promise<void> | null = null;
-let tsWidget: string | null = null;
-function turnstileToken(): Promise<string> {
-  const w = window as any;
-  tsLoaded ??= new Promise((res, rej) => {
-    const sc = document.createElement('script');
-    sc.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-    sc.async = true;
-    sc.onload = () => res();
-    sc.onerror = () => rej(new Error('Could not load the bot check.'));
-    document.head.appendChild(sc);
-  });
-  return tsLoaded.then(
-    () =>
-      new Promise<string>((res, rej) => {
-        const box = $('turnstile-box');
-        if (tsWidget) w.turnstile.remove(tsWidget);
-        tsWidget = w.turnstile.render(box, { sitekey: SITE.turnstileSiteKey, callback: res, 'error-callback': () => rej(new Error('Bot check failed.')) });
-      }),
-  );
-}
-
 async function vote(cityId: number) {
-  const s = state!;
+  const t = sel()!;
   const msg = $('vote-msg');
-  msg.className = 'vote-msg';
+  msg.className = 'msg';
   msg.textContent = 'Sending your vote by carrier duck…';
-  list().forEach((b) => (b.disabled = true));
+  document.querySelectorAll<HTMLButtonElement>('#options button').forEach((b) => (b.disabled = true));
   try {
     if (DEMO) {
       localStorage.setItem('demo-vote', String(cityId));
       state = demoState();
     } else {
-      let turnstileTokenValue: string | undefined;
-      if (s.turnstile && SITE.turnstileSiteKey) turnstileTokenValue = await turnstileToken();
-      const r = await api<{ state: State }>('/api/vote', { method: 'POST', body: JSON.stringify({ legId: s.leg.id, cityId, turnstileToken: turnstileTokenValue }) });
-      state = r.state;
-      $('turnstile-box').innerHTML = '';
+      const token = await turnstileToken($('turnstile-vote'), state!.turnstile);
+      const r = await api<{ traveler: Traveler }>('/api/vote', { method: 'POST', body: JSON.stringify({ legId: t.leg.id, cityId, turnstileToken: token }) });
+      clearTurnstile($('turnstile-vote'));
+      state!.travelers = state!.travelers.map((x) => (x.id === r.traveler.id ? r.traveler : x));
     }
-    const name = state!.poll.options.find((o) => o.city.id === cityId)?.city.name ?? 'there';
+    const name = sel()!.poll.options.find((o) => o.city.id === cityId)?.city.name ?? 'there';
     msg.textContent = `Thanks! Your vote for ${name} is in. Here's how everyone has voted so far.`;
-    playFor('fly', 2000, 'Yay!');
+    say(t.id, 'Yay! 💛', 2200, 'fly');
     render();
   } catch (e: any) {
-    msg.className = 'vote-msg err';
+    msg.className = 'msg err';
     msg.textContent = e.message || 'Something went wrong.';
-    if (e.data?.state) {
-      state = e.data.state;
+    if (e.data?.traveler) {
+      state!.travelers = state!.travelers.map((x) => (x.id === e.data.traveler.id ? e.data.traveler : x));
       render();
     } else if (e.status === 409) load();
-    else renderPoll();
+    else renderPoll(t);
   }
 }
-const list = () => [...document.querySelectorAll<HTMLButtonElement>('#options button[data-vote]')];
 
 // ───────── boot ─────────
 function boot() {
@@ -390,31 +526,39 @@ function boot() {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-vote]');
     if (b && !b.disabled) vote(Number(b.dataset.vote));
   });
-  $('btn-follow').addEventListener('click', () => setFollow(!follow));
+  $('journey-tabs').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-t]');
+    if (b) {
+      selected = b.dataset.t!;
+      fittedKey = '';
+      render();
+    }
+  });
+  const closeMenus = () => document.querySelectorAll('#journey details[open]').forEach((d) => d.removeAttribute('open'));
+  $('btn-follow').addEventListener('click', () => (setFollow(!follow), closeMenus()));
+  $('btn-options').addEventListener('click', () => (setFollow(false), fitOptions(), closeMenus()));
   $('btn-overview').addEventListener('click', () => {
+    closeMenus();
     if (!state) return;
     setFollow(false);
-    const pts = [...state.stops.map((s) => [s.city.lat, s.city.lon]), [state.leg.to.lat, state.leg.to.lon], ...state.poll.options.map((o) => [o.city.lat, o.city.lon])] as [number, number][];
-    map.fitBounds(L.latLngBounds(pts).pad(0.15), { maxZoom: 10 });
+    const pts: [number, number][] = [];
+    for (const t of state.travelers) {
+      pts.push(...t.stops.map((s) => [s.city.lat, s.city.lon] as [number, number]), [t.leg.to.lat, t.leg.to.lon]);
+    }
+    map.fitBounds(L.latLngBounds(pts).pad(0.2), { maxZoom: 10 });
   });
-  document.querySelectorAll<HTMLButtonElement>('.skins button[data-skin]').forEach((b) => {
-    b.addEventListener('click', () => setSkin(b.dataset.skin!));
+  load().then(() => {
+    // Demo preview of the supporter thank-you: open the site with ?thanks=Name
+    const q = new URLSearchParams(location.search).get('thanks');
+    if (DEMO && q !== null) {
+      demoBoost('supporter', q || null);
+      load();
+    }
   });
-  const syncSkinButtons = () =>
-    document.querySelectorAll<HTMLButtonElement>('.skins button[data-skin]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.skin === document.documentElement.dataset.skin)));
-  syncSkinButtons();
-  document.addEventListener('skinchange', () => {
-    syncSkinButtons();
-    const sp = kugoSprite();
-    if (sp) setAnim(sp, (sp.dataset.anim as Anim) || 'walk');
-  });
-
-  load();
   setInterval(tick, 1000);
-  setInterval(() => !document.hidden && load(), DEMO ? 600000 : 60000);
+  setInterval(() => !document.hidden && load(), DEMO ? 600000 : 45000);
   document.addEventListener('visibilitychange', () => !document.hidden && load());
-  setTimeout(randomFidget, 15000);
-  void API;
+  setTimeout(randomBubble, 6000);
 }
 
 boot();

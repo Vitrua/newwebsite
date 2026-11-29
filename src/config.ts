@@ -11,7 +11,7 @@ export const SITE = {
   /**
    * URL of the Cloudflare Worker (see README → "Cloudflare setup").
    * Example: 'https://kugo-api.your-name.workers.dev'
-   * Leave empty to run the site in DEMO mode (a fake journey, votes are not saved).
+   * Leave empty to run the site in DEMO mode (a fake journey, nothing is saved).
    */
   apiUrl: '',
 
@@ -25,28 +25,30 @@ export const SITE = {
     count: 6,
   },
 
-  /** Ways to support you. An entry with an empty url shows as "coming soon". */
+  /** Minutes each cheer speeds Kugo up (keep in sync with BOOST_MINUTES in worker/wrangler.toml). */
+  boostMinutes: 5,
+
+  /**
+   * Ways to support you. An entry with an empty url shows as "coming soon".
+   * kind: 'tip' = one-off, 'member' = monthly (shows bigger in the Pond).
+   * Supporters are added to the Pond automatically through webhooks (see README).
+   */
   support: [
     {
       id: 'kofi',
       label: 'Ko-fi',
+      kind: 'tip',
       url: '', // e.g. 'https://ko-fi.com/vitrua'
-      blurb: 'Buy Kugo a breadcrumb. One-off tips, no account needed.',
-      primary: true,
+      blurb: 'One-off tip.',
+      cta: 'Tip on Ko-fi',
     },
     {
       id: 'github',
       label: 'GitHub Sponsors',
+      kind: 'member',
       url: '', // e.g. 'https://github.com/sponsors/Vitrua'
-      blurb: 'Monthly or one-time support if you live on GitHub.',
-      primary: false,
-    },
-    {
-      id: 'liberapay',
-      label: 'Liberapay',
-      url: '', // e.g. 'https://liberapay.com/Vitrua'
-      blurb: 'Non-profit, recurring donations.',
-      primary: false,
+      blurb: 'Monthly. Members get the game downloads.',
+      cta: 'Sponsor on GitHub',
     },
   ],
 

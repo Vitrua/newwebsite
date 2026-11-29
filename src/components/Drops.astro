@@ -1,5 +1,6 @@
 ---
 import { getCollection, render } from 'astro:content';
+import Window from './Window.astro';
 
 const now = new Date();
 const all = await getCollection('drops', ({ data }) => !data.draft && (!data.expires || data.expires > now));
@@ -9,28 +10,18 @@ const label: Record<string, string> = { survey: '📋 survey', news: '📣 news'
 const fresh = (d: Date) => now.getTime() - d.getTime() < 14 * 864e5;
 ---
 {drops.length > 0 && (
-  <section id="drops" aria-labelledby="drops-title">
-    <div class="win crayon">
-      <div class="titlebar">
-        <span class="title" id="drops-title">bulletin_board.txt: surveys, news &amp; bits</span>
-        <span class="btns" aria-hidden="true"><span>_</span><span>□</span><span>×</span></span>
-      </div>
-      <div class="body">
-        <div class="board">
-          {rendered.map(({ d, Content }) => (
-            <article class="note">
-              <div class="kind">{label[d.data.type]} {fresh(d.data.date) && <span class="tag-new">NEW!</span>}</div>
-              <h3>{d.data.title}</h3>
-              <div class="md"><Content /></div>
-              {d.data.embed && <iframe src={d.data.embed} height={d.data.embedHeight} loading="lazy" title={d.data.title}></iframe>}
-              {d.data.link && (
-                <p style="margin:.6rem 0 .2rem"><a class="btn" href={d.data.link} rel="noopener" target="_blank">{d.data.linkLabel ?? 'Open'}</a></p>
-              )}
-              <time datetime={d.data.date.toISOString()}>{d.data.date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</time>
-            </article>
-          ))}
-        </div>
-      </div>
+  <Window id="drops" title="bulletin_board.txt - Surveys, news & bits" icon="/img/start-icon.png">
+    <div class="board">
+      {rendered.map(({ d, Content }) => (
+        <article class="note">
+          <div class="kind">{label[d.data.type]} {fresh(d.data.date) && <span class="tag-new">NEW!</span>}</div>
+          <h3>{d.data.title}</h3>
+          <div class="md"><Content /></div>
+          {d.data.embed && <iframe src={d.data.embed} height={d.data.embedHeight} loading="lazy" title={d.data.title}></iframe>}
+          {d.data.link && <p style="margin:.6rem 0 .2rem"><a class="btn duck" href={d.data.link} rel="noopener" target="_blank">{d.data.linkLabel ?? 'Open'}</a></p>}
+          <time datetime={d.data.date.toISOString()}>{d.data.date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</time>
+        </article>
+      ))}
     </div>
-  </section>
+  </Window>
 )}

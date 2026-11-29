@@ -1,27 +1,27 @@
 # Vitrua: Kugo's trip around the world 🦆
 
-A crayon × 90s-web site where **Kugo the duckling** travels city to city starting from Venice, and visitors vote on the next stop.
+**Vitrua.top**: a Windows-98-style website where **Kugo the duckling** travels city to city, starting from Venice. Visitors vote on the next stop and send cheers that speed him up. Supporters appear in **the Pond** automatically, and Kugo goes TURBO to thank them.
 
 ```
 newwebsite/
 ├─ src/
-│  ├─ config.ts          ← THE file to edit: API url, support links, YouTube, Turnstile key
-│  ├─ data/facts.json    ← hand-written city facts (by GeoNames id)
-│  ├─ data/characters.ts ← skins/characters (add new ones here)
-│  ├─ content/drops/     ← surveys, news, downloads… one Markdown file each
-│  ├─ components/        ← Journey (map + vote), Videos, Drops, Support
-│  ├─ pages/             ← index, admin, privacy, 404
-│  └─ scripts/           ← browser code (map, voting, admin)
-├─ public/               ← sprites, favicon, CNAME (vitrua.top)
-├─ worker/               ← the voting API (Cloudflare Worker + D1 database)
-└─ .github/workflows/    ← auto-deploy site (and optionally the Worker)
+│  ├─ config.ts            ← THE file to edit: API url, support links, YouTube, Turnstile key
+│  ├─ data/characters.ts   ← characters on the map (sprites, colours)
+│  ├─ data/guests.ts       ← guests from the videos
+│  ├─ data/facts.json      ← hand-written city facts (by GeoNames id)
+│  ├─ content/drops/       ← surveys, news, downloads… one Markdown file each
+│  ├─ components/          ← Window (Win98 chrome), Journey (map + vote + cheers), Videos, Guests, Drops, Support
+│  ├─ pages/               ← index, supporters (the Pond), admin, privacy, 404
+│  └─ scripts/             ← browser code (map, voting, cheers, desktop/taskbar)
+├─ public/                 ← sprites, images, favicon, CNAME (vitrua.top)
+├─ worker/                 ← the API: Cloudflare Worker + D1 database
+│  ├─ src/travelers.js     ← who travels and from where
+│  ├─ src/land-data.js     ← world land/water map (to choose walk / swim / fly)
+│  └─ wrangler.toml        ← speeds, boost settings, database id
+└─ .github/workflows/      ← auto-deploy site (and optionally the Worker)
 ```
 
-**How it fits together**
-
-- **GitHub Pages** serves the static site (free). It's rebuilt on every push and every 6 hours, which picks up new YouTube videos from your channel's public RSS feed. No API key needed.
-- **Cloudflare Worker + D1** (free tier) handles the journey and the votes. It runs on a `*.workers.dev` address, so **you don't need to move your DNS** and nothing runs on your home server.
-- Until the Worker is connected, the site runs in **demo mode** (a pretend trip, with a yellow banner).
+**How it fits together:** GitHub Pages serves the static site (free, rebuilt on every push and every 6 hours for new YouTube videos). A Cloudflare Worker + D1 database (free tier, on a `*.workers.dev` address, so no DNS changes) runs the journey, votes, cheers and the Pond. Until the Worker is connected, the site runs in **demo mode**.
 
 ---
 
@@ -35,101 +35,94 @@ npm install
 npm run dev        # → http://localhost:4321
 ```
 
-## 2. Put it live on vitrua.top (replacing the old site)
+To also run the API locally: in a second terminal, `cd worker`, `npm install`, create `worker\.dev.vars` with `ADMIN_TOKEN="some-long-test-token"` and `VOTE_SALT="anything"`, then `npm run db:migrate:local` and `npm run dev` (→ http://localhost:8787). Put `http://localhost:8787` in `apiUrl` while testing.
 
-A custom domain can only be attached to one GitHub Pages site at a time, so:
+## 2. Put it live on vitrua.top
 
-0. **Move the two workflow files into place** (they're in `setup/` because they couldn't be written straight into `.github`). In PowerShell, inside the repo:
+0. **Move the two workflow files into place** (they're in `setup/` because they couldn't be written straight into `.github`):
    ```powershell
    New-Item -ItemType Directory -Force .github\workflows | Out-Null
    Move-Item setup\github-workflows\*.yml .github\workflows\
    Remove-Item -Recurse setup
    ```
-1. **Push this repo**: `git add -A && git commit -m "New Kugo site" && git push`
-2. In **Vitrua/newwebsite → Settings → Pages → Build and deployment → Source**, choose **GitHub Actions**.
-   The "Deploy site to GitHub Pages" workflow runs (check the **Actions** tab).
-3. In the **old repo → Settings → Pages**, **remove** the custom domain `vitrua.top` (or unpublish that site).
-4. In **newwebsite → Settings → Pages → Custom domain**, enter `vitrua.top`, save, wait for the DNS check, then tick **Enforce HTTPS**.
-   Your DNS records don't change: they already point at GitHub Pages.
-5. Archive the old repo when you're happy (Settings → Archive).
+1. Push: `git add -A`, `git commit -m "New Kugo site"`, `git push`.
+2. **newwebsite → Settings → Pages → Source: GitHub Actions.**
+3. **Old repo → Settings → Pages:** remove the custom domain `vitrua.top`.
+4. **newwebsite → Settings → Pages → Custom domain:** `vitrua.top`, wait for the DNS check, tick **Enforce HTTPS**. Your DNS records don't change.
+5. Archive the old repo when you're happy.
 
-## 3. Cloudflare setup (voting server), free
+## 3. Cloudflare setup (the API)
 
-All commands run in a terminal inside the `worker` folder.
+The **D1 database `kugo` is already created** in your Cloudflare account with all its tables (including migration 0002), and its id is in `worker/wrangler.toml`. What's left:
 
-1. Create a free account at https://dash.cloudflare.com/sign-up (no card needed).
-2. Install and log in:
-   ```powershell
-   cd C:\Users\jacka\projects\newwebsite\worker
-   npm install
-   npx wrangler login          # opens the browser, click "Allow"
-   ```
-3. Create the database and **paste the printed `database_id`** into `worker/wrangler.toml`:
-   ```powershell
-   npx wrangler d1 create kugo
-   ```
-4. Create the tables:
-   ```powershell
-   npx wrangler d1 migrations apply kugo --remote
-   ```
-5. Deploy. The first time, it asks you to pick a `workers.dev` subdomain:
-   ```powershell
-   npx wrangler deploy
-   ```
-   It prints a URL like `https://kugo-api.<you>.workers.dev`. Open `…/api/state` in a browser; you should see JSON with Venice.
-6. Add the two secrets. Generate random strings in PowerShell with
-   `-join ((48..57)+(65..90)+(97..122) | Get-Random -Count 40 | % {[char]$_})`
-   ```powershell
-   npx wrangler secret put ADMIN_TOKEN   # paste one random string; this is your /admin password. Keep it!
-   npx wrangler secret put VOTE_SALT     # paste another random string (never change it mid-round)
-   ```
-7. Put the Worker URL in `src/config.ts` → `apiUrl: 'https://kugo-api.<you>.workers.dev'`, then commit and push.
-   The demo banner disappears and Kugo starts his real trip: he waits 24 h in Venice for the first vote, then sets off.
+```powershell
+cd C:\Users\jacka\projects\newwebsite\worker
+npm install
+npx wrangler login                       # opens the browser, click "Allow"
+npx wrangler deploy                      # first time: pick a workers.dev subdomain
+```
+It prints a URL like `https://kugo-api.<you>.workers.dev`. Then add the secrets. Generate random strings in PowerShell with
+`-join ((48..57)+(65..90)+(97..122) | Get-Random -Count 40 | % {[char]$_})`
+```powershell
+npx wrangler secret put ADMIN_TOKEN      # your /admin password. Keep it somewhere safe!
+npx wrangler secret put VOTE_SALT        # another random string (never change it later)
+```
+Finally put the Worker URL in `src/config.ts` → `apiUrl`, commit and push. The demo banner disappears and Kugo starts for real: he waits 24 h in Venice for the first vote, then sets off.
 
-**Admin:** go to `https://vitrua.top/admin`, paste your `ADMIN_TOKEN`. There you can see votes, set an override (any city in the world), clear it, or make Kugo arrive now.
+Check it works: open `https://kugo-api.<you>.workers.dev/api/state` and you should see JSON with Venice.
 
-**Optional: auto-deploy the Worker from GitHub.** In Cloudflare → *My Profile → API Tokens → Create Token → "Edit Cloudflare Workers"* template, also add *Account → D1 → Edit*. Then in GitHub → *newwebsite → Settings → Secrets and variables → Actions*, add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (shown on the right side of the Cloudflare dashboard). After that, any push touching `worker/` deploys itself.
+**Admin:** `https://vitrua.top/admin` with your `ADMIN_TOKEN`. You can see votes and override the next city (any city in the world), make the traveler arrive now, show/hide cheers, and add, hide or rename supporters.
 
-**Free-tier limits** (plenty for a personal site): 100,000 Worker requests/day and 10 ms of CPU per request. An open tab refreshes the journey once a minute and pauses when hidden, so that's about 1,600 hours of open tabs per day. Check the usage in the Cloudflare dashboard if the site takes off.
+**Optional auto-deploy of the Worker:** Cloudflare → *My Profile → API Tokens → Create Token → "Edit Cloudflare Workers"* + *Account → D1 → Edit*. In GitHub → *Settings → Secrets and variables → Actions* add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Pushes touching `worker/` then deploy themselves.
 
-### Bot protection with Turnstile (recommended before you share the link)
+**Free-tier limits:** 100,000 requests/day and 10 ms CPU per request. An open tab refreshes every 45 s (paused when hidden). Plenty for a personal site.
 
-1. Cloudflare dashboard → **Turnstile → Add widget**. Hostnames: `vitrua.top` and `localhost`. Mode: **Managed**.
-2. Copy the **Site key** into `src/config.ts` → `turnstileSiteKey`.
-3. Save the **Secret key** on the Worker: `npx wrangler secret put TURNSTILE_SECRET`.
-4. Push. Votes now show a small "I'm human" check when needed.
+### Bot protection with Turnstile (do this before sharing the link)
 
-Votes are also limited to one per IP per round (stored as a salted hash, never the raw IP). People sharing Wi-Fi share one vote; that's the price of not needing accounts.
+1. Cloudflare dashboard → **Turnstile → Add widget**. Hostnames `vitrua.top` and `localhost`, mode **Managed**.
+2. **Site key** → `src/config.ts` → `turnstileSiteKey`.
+3. **Secret key** → `npx wrangler secret put TURNSTILE_SECRET`.
 
-## 4. Support links: setup tutorial
+Votes and cheers then show a small "I'm human" check. Limits: one vote per IP per round, one cheer per IP every 10 minutes, no links, bad words (English + Italian) masked as `c****`. Add words in `worker/src/profanity.js`. IPs are only stored as salted hashes.
 
-Paste each link into `src/config.ts → support`. Cards with an empty `url` show "coming soon". In all cases the payment happens on *their* site: you never handle card data.
+## 4. Payments and the Pond
 
-**Ko-fi (main button, tips)**
+**Recommendation: GitHub Sponsors for the monthly membership, Ko-fi for one-off tips.** Both add supporters to the Pond **automatically** (webhooks). Each new supporter gives Kugo a big boost (30 min off the trip for a tip, 60 for a member, spread over 10 minutes of TURBO), a "Thank you, NAME!" bubble, and a popup for everyone watching.
 
-1. Sign up at https://ko-fi.com and choose a page name (e.g. `vitrua`).
-2. *Settings → Payments*: connect **PayPal** and/or **Stripe**. Money goes straight to those accounts.
-3. In *Settings*, check which plan/mode you're on: on the free plan Ko-fi takes no fee on one-off tips (PayPal/Stripe still take their processing fee). Memberships and shop sales carry a fee unless you pay for Gold.
-4. Set `url: 'https://ko-fi.com/vitrua'`.
+| | Fee on a €2.50 monthly | Notes |
+|---|---|---|
+| **GitHub Sponsors** | **€0**: no fee from personal accounts | Each tier can grant a **private repo** automatically (your game downloads), added on subscribe, removed on cancel. Sponsors need a GitHub account and pay by card. Not a merchant of record, so ask your commercialista about VAT. |
+| Ko-fi | 0% platform fee on tips; 5% on memberships | Plus PayPal/Stripe's own card fee. Great for one-off tips. |
+| Polar | 4% + 40¢ ≈ **€0.50 (20%)** | Handles EU VAT for you. Only worth it at higher prices or yearly plans (€25/yr ≈ 5.6%). Code is kept if you ever switch. |
 
-**GitHub Sponsors (good for a tech audience)**
+**Game downloads for members:** don't hand out a GitHub token (it's tied to your account and can't be revoked per person). Put the game builds in a **private repository owned by a GitHub organization** (e.g. `Vitrua/kugo-game`, releases there) and attach it to your monthly tier. GitHub invites each sponsor's own account and removes them when they cancel.
 
-1. Go to https://github.com/sponsors → **Get sponsored** → choose the account (personal or the Vitrua org).
-2. Fill in the profile, connect payouts via **Stripe Connect**, and complete the tax form (non-US individuals: W-8BEN).
-3. Create one or two tiers (one-time and monthly), submit, and wait for approval.
-4. Set `url: 'https://github.com/sponsors/Vitrua'`.
+### GitHub Sponsors (membership → big sticker in the Pond)
 
-**Liberapay (non-profit, recurring)**
+1. https://github.com/sponsors → **Get sponsored** → choose your account (or the Vitrua org). Connect payouts (Stripe), fill the tax form (W-8BEN), wait for approval.
+2. Create a **monthly tier**, e.g. $3, and optionally a one-time tier. In the monthly tier, **add the private game repository** (it must belong to an organization).
+3. **Sponsors dashboard → Webhooks → Add webhook:** URL `https://kugo-api.<you>.workers.dev/api/webhooks/github`, content type `application/json`, a random **secret**. Then `npx wrangler secret put GITHUB_WEBHOOK_SECRET` with the same secret.
+4. Put your Sponsors URL in `config.ts` (`support` → `github`).
 
-1. Sign up at https://liberapay.com, then *Settings → Payment processors*: connect Stripe and/or PayPal.
-2. Set `url: 'https://liberapay.com/Vitrua'`.
+Names are shown only for sponsors whose sponsorship is public. Monthly sponsors stay big until they cancel.
 
-> Tax note (Italy): tips and sponsorships are income. Ask a commercialista whether occasional income is enough or whether you need a partita IVA.
+### Ko-fi (tips → small sticker in the Pond)
+
+1. Sign up at https://ko-fi.com, connect **PayPal and/or Stripe** in *Settings → Payments*.
+2. *Settings → API → Webhooks*: URL `https://kugo-api.<you>.workers.dev/api/webhooks/kofi`. Under **Advanced** copy the **Verification Token**, then `npx wrangler secret put KOFI_VERIFICATION_TOKEN`.
+3. Put your page URL in `config.ts` (`support` → `kofi`).
+
+### Anyone else
+
+In **/admin → Supporters** add a name, months as member (0 = one-off), and tick *thank + boost* to trigger the celebration.
+
+Preview the thank-you in demo mode: open `http://localhost:4321/?thanks=Marco`.
+
+> Tax note (Italy): this is income. Ask a commercialista whether occasional income is enough or you need a partita IVA. I'm not a tax advisor.
 
 ## 5. Everyday tasks
 
-**Post a survey / news / anything** → add `src/content/drops/2026-12-01-my-survey.md`:
-
+**Post a survey, news, anything:** add `src/content/drops/2026-12-01-my-survey.md`:
 ```md
 ---
 title: Which city should get a special video?
@@ -143,25 +136,41 @@ linkLabel: Answer the survey
 ---
 A few words about it.
 ```
-Push, and it appears on the bulletin board. `draft: true` hides it.
 
-**Add a city fact** → `src/data/facts.json`, keyed by GeoNames id (shown in the admin city search, or search on geonames.org). Cities without one show a short Wikipedia summary.
+**Add a guest:** put a transparent portrait in `public/img/` and add an entry in `src/data/guests.ts`.
 
-**Add a character/skin** → put `idle/walk/run/fly/swim.webp` (8 frames in a row) and `icon.png` in `public/sprites/<id>/`, then add one line in `src/data/characters.ts`.
+**Add a city fact:** `src/data/facts.json`, keyed by GeoNames id (shown in /admin's city search). Other cities show a short Wikipedia summary.
 
-**Tune the journey** → `worker/wrangler.toml` `[vars]`, then `npx wrangler deploy`:
+**Add a new character (e.g. the blue duckling):**
+1. Sprites in `public/sprites/<id>/` (`idle/walk/run/fly/swim.webp`, 8 frames in a row, plus `icon.png`). The blue one is already there as `kugo-blue`.
+2. Uncomment/add it in `src/data/characters.ts` (name, route colour).
+3. Add it to `worker/src/travelers.js` with its start city, then `npx wrangler deploy`.
+It gets its own journey, own polls and own marker; tabs appear above the map automatically.
+
+**Moderate cheers:** cheers are public immediately (bad words masked). Set `COMMENTS_MODERATION = "true"` in `wrangler.toml` (and deploy) to approve each one in /admin first. You can hide any cheer in /admin anytime.
+
+**Tune the journey:** `worker/wrangler.toml` `[vars]`, then `npx wrangler deploy`:
 
 | var | default | meaning |
 |---|---|---|
-| `SPEED_KMH` | `2` | Kugo's waddle speed (a duckling can't fly yet; adult mallards fly ~65–80 km/h) |
-| `START_WAIT_HOURS` | `24` | first vote's length in Venice |
-| `MIN_HOP_KM` / `MAX_HOP_KM` | `20` / `120` | candidate distance range (widens automatically over sea/empty areas) |
+| `WALK_KMH` | `4.8` | waddling speed on land |
+| `SWIM_KMH` | `2.5` | short water (rivers, lagoons, bays) |
+| `FLY_KMH` | `35` | open sea |
+| `FLY_MIN_WATER_KM` | `25` | water longer than this is flown, shorter is swum |
+| `MAX_CROSSING_KM` | `450` | how far an "across the sea" option may be |
+| `BOOST_MINUTES` / `MAX_BOOST_SHARE` | `5` / `0.25` | boost per cheer / max share of a trip from cheers |
+| `SUPPORT_BOOST_MINUTES_TIP` / `_MEMBER` | `30` / `60` | boost for a new supporter (up to 50% of a trip) |
+| `SUPPORT_BOOST_WINDOW_MIN` | `10` | how long TURBO lasts on the map |
+| `START_WAIT_HOURS` | `24` | first vote's length for a new traveler |
+| `MIN_HOP_KM` / `MAX_HOP_KM` | `20` / `120` | candidate distance range (widens automatically) |
 | `BACK_CONE_DEG` | `60` | no candidates within ±60° of the direction he came from |
 
-Distances are straight lines between cities. Candidates are cities with 30,000+ inhabitants (GeoNames data, `npm run build:cities` in `worker/` to change that), never already visited, one per direction "sector", preferring big and near ones.
+How the options are chosen: cities with 30,000+ inhabitants (GeoNames), never already visited, one per direction "sector", preferring big and near ones. When the current city is on the coast, at least one option is **across the sea** (Kugo flies). Routes are straight lines; a world land/water map (Natural Earth, ~4 km resolution) decides walk / swim / fly per stretch. Keep `boostMinutes` in `src/config.ts` equal to `BOOST_MINUTES`.
+
+**Pond stickers:** `public/img/pond/chick-1…8.webp` and `turtle-1…8.webp`. Each supporter always gets the same one (picked from their id).
 
 ## 6. Notes
 
-- **Map tiles** come from the free OpenStreetMap servers, which is fine for a personal site. If traffic gets big, switch `map.tiles` in `config.ts` to another free provider, e.g. a Stadia/MapTiler free key.
-- **Your home server** isn't needed for any of this. If you ever add something self-hosted (guestbook, uploads), expose it with a **Cloudflare Tunnel** (`cloudflared` container, no router ports opened) on its own Docker network, separate from Navidrome/Jellyfin.
-- City data © GeoNames (CC-BY 4.0). Map © OpenStreetMap contributors.
+- **Map tiles** come from the free OpenStreetMap servers, which is fine for a personal site. If traffic gets big, switch `map.tiles` in `config.ts` to another free provider.
+- **Your home server** isn't needed. If you ever self-host something, expose it with a Cloudflare Tunnel (`cloudflared` container, no router ports opened) on its own Docker network.
+- Data: cities © GeoNames (CC-BY 4.0), land © Natural Earth (public domain), map © OpenStreetMap contributors.

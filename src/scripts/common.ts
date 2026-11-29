@@ -1,36 +1,21 @@
 import { SITE } from '../config';
-import { CHARACTERS, DEFAULT_CHARACTER, type Anim } from '../data/characters';
+import { characterById, type Anim } from '../data/characters';
 
 export const API = SITE.apiUrl.replace(/\/+$/, '');
 export const DEMO = !API;
 
-export function currentSkin() {
-  const s = document.documentElement.dataset.skin;
-  return CHARACTERS.find((c) => c.id === s) ?? CHARACTERS.find((c) => c.id === DEFAULT_CHARACTER)!;
-}
-
-/** Point one sprite element at an animation of the current skin. */
-export function setAnim(el: HTMLElement, anim: Anim) {
-  const ch = currentSkin();
+/** Point a sprite element at one animation of a character. */
+export function setAnim(el: HTMLElement, anim: Anim, characterId = el.dataset.character || 'kugo') {
+  const ch = characterById(characterId);
   el.dataset.anim = anim;
+  el.dataset.character = ch.id;
   el.style.backgroundImage = `url(/sprites/${ch.id}/${anim}.webp)`;
   el.style.setProperty('--frames', String(ch.frames));
   el.style.setProperty('--dur', `${(ch.frames / ch.fps[anim]).toFixed(3)}s`);
 }
 
-export function applySkin() {
-  document.querySelectorAll<HTMLElement>('.sprite[data-anim]').forEach((el) => setAnim(el, el.dataset.anim as Anim));
-  document.querySelectorAll<HTMLImageElement>('img.skin-icon').forEach((img) => (img.src = `/sprites/${currentSkin().id}/icon.png`));
-}
-
-export function setSkin(id: string) {
-  if (!CHARACTERS.some((c) => c.id === id)) return;
-  document.documentElement.dataset.skin = id;
-  try {
-    localStorage.setItem('kugo-skin', id);
-  } catch {}
-  applySkin();
-  document.dispatchEvent(new CustomEvent('skinchange', { detail: id }));
+export function initSprites(root: ParentNode = document) {
+  root.querySelectorAll<HTMLElement>('.sprite[data-anim]').forEach((el) => setAnim(el, el.dataset.anim as Anim));
 }
 
 export async function api<T>(path: string, init: RequestInit & { token?: string } = {}): Promise<T> {
@@ -40,26 +25,6 @@ export async function api<T>(path: string, init: RequestInit & { token?: string 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(data.error || `HTTP ${res.status}`), { status: res.status, data });
   return data as T;
-}
-
-export async function startCounter() {
-  const box = document.getElementById('counter');
-  if (!box || DEMO) return;
-  let count: number | null = null;
-  try {
-    const cached = sessionStorage.getItem('kugo-count');
-    if (cached) count = Number(cached);
-  } catch {}
-  if (count === null) {
-    try {
-      count = (await api<{ count: number }>('/api/hit', { method: 'POST' })).count;
-      sessionStorage.setItem('kugo-count', String(count));
-    } catch {
-      return;
-    }
-  }
-  const digits = String(count).padStart(6, '0').split('');
-  box.innerHTML = digits.map((d) => `<span>${d}</span>`).join('');
 }
 
 export function fmtDuration(ms: number) {
@@ -75,11 +40,19 @@ export function fmtDuration(ms: number) {
 }
 
 /** Rough duration like "21h", "2d 8h" or "45m" for estimates. */
-export function fmtShort(ms: number) {
-  const h = Math.round(ms / 3600e3);
+export function fmtShort(hours: number) {
+  const h = Math.round(hours);
   if (h >= 48) return `${Math.floor(h / 24)}d ${h % 24}h`;
   if (h >= 1) return `${h}h`;
-  return `${Math.max(1, Math.round(ms / 60e3))}m`;
+  return `${Math.max(1, Math.round(hours * 60))}m`;
+}
+
+export function timeAgo(ts: number) {
+  const s = Math.max(1, Math.round((Date.now() - ts) / 1000));
+  if (s < 60) return `${s}s ago`;
+  if (s < 3600) return `${Math.round(s / 60)}m ago`;
+  if (s < 86400) return `${Math.round(s / 3600)}h ago`;
+  return new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
 export const flag = (cc: string) =>
@@ -97,3 +70,9 @@ export const countryName = (cc: string) => {
 export function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
+
+export const MODE_LABEL: Record<string, string> = { walk: '🦶 waddling', swim: '🌊 swimming', fly: '✈️ flying', run: '💨 sprinting', idle: '🧳 packing' };
+export const MODE_ICON: Record<string, string> = { walk: '🦶', swim: '🌊', fly: '✈️' };
+
+/** Tiny event bus between the cheers box and the map. */
+export const bus = new EventTarget();
