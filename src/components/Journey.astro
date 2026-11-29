@@ -1,0 +1,88 @@
+---
+import { CHARACTERS } from '../data/characters';
+---
+<section id="journey" aria-labelledby="journey-title">
+  <div class="win crayon">
+    <div class="titlebar">
+      <img class="ico skin-icon" src="/sprites/kugo/icon.png" alt="" width="22" height="22" />
+      <span class="title" id="journey-title">kugo_travels.exe: live from the road</span>
+      <span class="btns" aria-hidden="true"><span>_</span><span>□</span><span>×</span></span>
+    </div>
+    <div class="body">
+      <div class="demo-banner" id="demo-banner" hidden><span>DEMO MODE: the server isn't connected yet, so this is a pretend trip and votes are saved only in your browser.</span></div>
+      <p class="sr-only" aria-live="polite" id="journey-error" hidden></p>
+
+      <div class="route-line"><b id="route-from">Venice</b><span aria-hidden="true">· · · ▸ · · ·</span><b id="route-to">…</b></div>
+      <div class="progress" role="progressbar" aria-label="Trip progress"><i id="progress-bar"></i><b id="progress-label">…</b></div>
+
+      <div class="journey-grid">
+        <div class="mapbox crayon" style="position:relative">
+          <div id="map" aria-label="Map showing where Kugo is"></div>
+          <div class="paper-overlay" aria-hidden="true"></div>
+          <div class="map-tools">
+            <button class="btn sky" id="btn-follow" aria-pressed="false" type="button">⌖ Follow Kugo</button>
+            <button class="btn ghost" id="btn-overview" type="button">Whole trip</button>
+          </div>
+        </div>
+
+        <aside>
+          <div class="statbox crayon">
+            <p class="status-line" id="status-line">Loading Kugo…</p>
+            <div class="pixel" id="cd-label" style="font-size:1.2rem">Arrives in</div>
+            <div class="countdown" id="countdown" aria-live="off">--</div>
+            <dl style="margin-top:.8rem">
+              <dt>This trip</dt><dd id="st-leg">-</dd>
+              <dt>Still to go</dt><dd id="st-togo">-</dd>
+              <dt>Speed</dt><dd id="st-speed">-</dd>
+              <dt>Total waddled</dt><dd id="st-total">-</dd>
+              <dt>Cities visited</dt><dd id="st-cities">-</dd>
+            </dl>
+          </div>
+
+          <div class="postcard" aria-live="polite">
+            <div class="pc-head">
+              <div>
+                <small id="pc-heading">Next stop</small>
+                <h3 id="pc-city">…</h3>
+                <small id="pc-country"></small>
+              </div>
+              <div class="stamp" id="pc-stamp" aria-hidden="true">IT</div>
+            </div>
+            <p id="pc-text"></p>
+            <small id="pc-source"></small>
+          </div>
+
+          <div class="skins" role="group" aria-label="Choose your duck">
+            <span class="pixel" style="font-size:1.15rem">Your duck:</span>
+            {CHARACTERS.map((c) => (
+              <button type="button" data-skin={c.id} aria-pressed="false" title={c.blurb}>
+                <img src={`/sprites/${c.id}/icon.png`} alt="" width="34" height="34" />{c.name}
+              </button>
+            ))}
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <div class="win crayon" id="vote">
+    <div class="titlebar">
+      <span class="title">where_next.exe: you decide!</span>
+      <span class="btns" aria-hidden="true"><span>_</span><span>□</span><span>×</span></span>
+    </div>
+    <div class="body">
+      <div class="vote-head">
+        <h2 style="font-size:clamp(1.6rem,3vw,2.2rem);margin:0">After <span class="squiggle" id="poll-after">…</span>, Kugo goes to…</h2>
+        <span class="pixel" style="font-size:1.3rem">Polls close in <b id="poll-closes">--</b> · <span id="poll-total">0 votes</span></span>
+      </div>
+      <p style="margin:.4rem 0 0;color:var(--ink-soft)">One vote per person per round. The most votes wins. If nobody votes, Kugo picks one himself. <span class="tag-new blink">NEW!</span></p>
+      <ul class="options" id="options" aria-live="polite"></ul>
+      <div id="turnstile-box"></div>
+      <div class="vote-msg" id="vote-msg" role="status"></div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import '../scripts/journey';
+</script>

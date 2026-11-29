@@ -1,0 +1,50 @@
+---
+import { SITE } from '../config';
+import { getLatestVideos } from '../lib/youtube';
+const videos = await getLatestVideos();
+const fmt = (d: string) => (d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+---
+<section id="videos" aria-labelledby="videos-title">
+  <div class="win crayon">
+    <div class="titlebar">
+      <span class="title" id="videos-title">fresh_from_the_pond.avi: latest videos</span>
+      <span class="btns" aria-hidden="true"><span>_</span><span>□</span><span>×</span></span>
+    </div>
+    <div class="body">
+      {videos.length > 0 ? (
+        <div class="videos">
+          {videos.map((v, i) => (
+            <article class="video">
+              <div class="frame">
+                <img src={v.thumb} alt="" loading="lazy" width="480" height="360" />
+                <button type="button" data-yt={v.id} aria-label={`Play: ${v.title}`}><span>▶ PLAY</span></button>
+              </div>
+              <h3>{i === 0 && <span class="tag-new">NEW!</span>} <a href={v.url} rel="noopener" target="_blank">{v.title}</a></h3>
+              <time datetime={v.published}>{fmt(v.published)}</time>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <p class="empty">The video feed is taking a nap. Catch everything on <a href={`https://www.youtube.com/${SITE.youtube.handle}`}>YouTube</a>.</p>
+      )}
+      <p style="margin:1.2rem 0 0;text-align:center">
+        <a class="btn pink" href={`https://www.youtube.com/${SITE.youtube.handle}?sub_confirmation=1`} rel="noopener" target="_blank">★ Subscribe on YouTube ★</a>
+      </p>
+      <p class="pixel" style="color:var(--ink-soft);text-align:center;margin:.6rem 0 0">Videos load from YouTube only when you press play.</p>
+    </div>
+  </div>
+</section>
+
+<script>
+  // Click-to-load: nothing from YouTube runs until someone presses play (privacy + speed).
+  document.querySelectorAll<HTMLButtonElement>('button[data-yt]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const f = document.createElement('iframe');
+      f.src = `https://www.youtube-nocookie.com/embed/${b.dataset.yt}?autoplay=1&rel=0`;
+      f.title = b.getAttribute('aria-label') ?? 'YouTube video';
+      f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+      f.allowFullscreen = true;
+      b.parentElement!.replaceChildren(f);
+    }),
+  );
+</script>

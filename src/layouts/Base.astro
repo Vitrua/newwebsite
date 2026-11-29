@@ -1,0 +1,100 @@
+---
+import '@fontsource/patrick-hand/400.css';
+import '@fontsource/vt323/400.css';
+import '../styles/global.css';
+import { SITE } from '../config';
+import { CHARACTERS, DEFAULT_CHARACTER } from '../data/characters';
+
+interface Props {
+  title?: string;
+  description?: string;
+  noindex?: boolean;
+}
+const { title, description = SITE.tagline, noindex = false } = Astro.props;
+const fullTitle = title ? `${title} · ${SITE.title}` : `${SITE.title}: follow Kugo the duckling`;
+const canonical = new URL(Astro.url.pathname, SITE.url).href;
+const year = new Date().getFullYear();
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={new URL('/sprites/kugo/icon.png', SITE.url).href} />
+    <meta name="theme-color" content="#f6c344" />
+    {noindex && <meta name="robots" content="noindex" />}
+    <script is:inline define:vars={{ chars: CHARACTERS.map((c) => c.id), def: DEFAULT_CHARACTER }}>
+      // Apply the saved skin before paint so Kugo doesn't flash the wrong colour.
+      try {
+        const s = localStorage.getItem('kugo-skin');
+        document.documentElement.dataset.skin = chars.includes(s) ? s : def;
+      } catch {
+        document.documentElement.dataset.skin = def;
+      }
+    </script>
+  </head>
+  <body>
+    <!-- SVG filter used by .crayon to make borders look hand-drawn -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <filter id="crayon-edge" x="-5%" y="-5%" width="110%" height="110%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.035 0.06" numOctaves="2" seed="4" result="warp" />
+        <feDisplacementMap in="SourceGraphic" in2="warp" scale="3.2" xChannelSelector="R" yChannelSelector="G" result="wobble" />
+        <feTurbulence type="fractalNoise" baseFrequency="1.2" numOctaves="1" seed="9" result="grain" />
+        <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.2 1.6" result="mask" />
+        <feComposite in="wobble" in2="mask" operator="in" />
+      </filter>
+    </svg>
+
+    <header class="site-header wrap">
+      <div class="top">
+        <a class="logo" href="/" aria-label="Vitrua home">
+          <img class="skin-icon" src="/sprites/kugo/icon.png" alt="" width="54" height="54" />
+          <span><b>Vitrua</b><small>est. {year} · a duck's-eye view of the world</small></span>
+        </a>
+        <nav class="main" aria-label="Main">
+          <a href="/#journey">Journey</a>
+          <a href="/#videos">Videos</a>
+          <a href="/#drops">Bulletin</a>
+          <a href="/#support">Support</a>
+        </nav>
+      </div>
+      <div class="marquee" aria-live="off"><span id="ticker">★ Welcome to Vitrua ★ Kugo the duckling is travelling the world ★ You choose where he goes next ★ Sign the guestbook (coming soon) ★</span></div>
+      <div class="parade" aria-hidden="true">
+        <div class="walker"><div class="sprite" data-anim="walk" style="--size:64px"></div></div>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <slot />
+    </main>
+
+    <footer class="site wrap">
+      <div class="pixel" style="font-size:1.2rem">You are visitor number</div>
+      <div class="counter" id="counter" aria-label="Visitor counter"><span>-</span><span>-</span><span>-</span><span>-</span><span>-</span><span>-</span></div>
+      <div class="badges">
+        <span class="badge88" style="--c:var(--duck)">MADE WITH<br />CRAYONS</span>
+        <span class="badge88" style="--c:var(--sky)">BEST VIEWED<br />ANY BROWSER</span>
+        <span class="badge88" style="--c:var(--pink)">NO COOKIES<br />JUST BREAD</span>
+        <a class="badge88" style="--c:var(--leaf)" href="https://www.youtube.com/@Vitrua">YOUTUBE<br />@VITRUA</a>
+      </div>
+      <p>
+        {SITE.social.map((s, i) => (<>{i > 0 && ' · '}<a href={s.url} rel="me noopener">{s.label}</a></>))}
+        {' · '}<a href="/privacy">Privacy</a>
+        {SITE.email && (<>{' · '}<a href={`mailto:${SITE.email}`}>Email</a></>)}
+      </p>
+      <p class="pixel" style="color:var(--ink-soft)">© {year} Vitrua · Map © OpenStreetMap contributors · Cities: GeoNames</p>
+    </footer>
+
+    <script>
+      import { applySkin, startCounter } from '../scripts/common';
+      applySkin();
+      startCounter();
+    </script>
+  </body>
+</html>

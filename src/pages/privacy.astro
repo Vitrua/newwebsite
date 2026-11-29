@@ -1,0 +1,30 @@
+---
+import Base from '../layouts/Base.astro';
+import { SITE } from '../config';
+---
+<Base title="Privacy">
+  <div class="win crayon">
+    <div class="titlebar"><span class="title">privacy.txt</span><span class="btns" aria-hidden="true"><span>_</span><span>□</span><span>×</span></span></div>
+    <div class="body prose">
+      <h1>Privacy, in plain words</h1>
+      <p>This site has no accounts, no ads, no analytics and no tracking cookies.</p>
+      <h2>Voting</h2>
+      <p>To allow one vote per person per round, the server stores a one-way <em>hash</em> of your IP address mixed with a secret and the round number. The raw IP is never stored, and the hash can't be linked across rounds. Votes are stored on Cloudflare (EU/US).</p>
+      <h2>Visitor counter</h2>
+      <p>A number goes up by one per browser session. Nothing about you is stored.</p>
+      <h2>Your browser</h2>
+      <p>Your chosen duck skin (and, in demo mode, your vote) is kept in your browser's local storage. It never leaves your device.</p>
+      <h2>Third parties your browser talks to</h2>
+      <ul>
+        <li><b>OpenStreetMap</b>: map images.</li>
+        <li><b>Wikipedia</b>: short facts about cities.</li>
+        <li><b>YouTube (youtube-nocookie.com)</b>: only after you press play on a video. Thumbnails come from i.ytimg.com.</li>
+        <li><b>Cloudflare</b>: hosts the voting server, and may show a bot check (Turnstile) when you vote.</li>
+        <li><b>Ko-fi / GitHub Sponsors / Liberapay</b>: only if you click a support link. Payments happen entirely on their sites.</li>
+        <li><b>GitHub Pages</b>: hosts this website and, like any web host, sees your IP address when serving pages.</li>
+      </ul>
+      {SITE.email && <p>Questions? <a href={`mailto:${SITE.email}`}>{SITE.email}</a></p>}
+      <p><a href="/">← Back to Kugo</a></p>
+    </div>
+  </div>
+</Base>

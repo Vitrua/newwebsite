@@ -1,0 +1,29 @@
+---
+import { SITE } from '../config';
+---
+<section id="support" aria-labelledby="support-title">
+  <div class="win crayon">
+    <div class="titlebar">
+      <span class="title" id="support-title">feed_the_duck.exe: support the creator</span>
+      <span class="btns" aria-hidden="true"><span>_</span><span>□</span><span>×</span></span>
+    </div>
+    <div class="body">
+      <h2 style="font-size:clamp(1.6rem,3vw,2.2rem)">Like what you see? Toss Kugo a breadcrumb 🍞</h2>
+      <p style="margin-top:0">Everything here is free. If you'd like to help me make more videos (and keep Kugo waddling), any of these works:</p>
+      <div class="support">
+        {SITE.support.map((s) => (
+          <div class={`card crayon${s.primary ? ' primary' : ''}`}>
+            <h3>{s.label}</h3>
+            <p style="margin:0;font-size:1.1rem">{s.blurb}</p>
+            {s.url ? (
+              <a class={`btn${s.primary ? '' : ' sky'}`} href={s.url} rel="noopener" target="_blank" style="margin-top:auto">Support on {s.label}</a>
+            ) : (
+              <span class="soon" style="margin-top:auto">🚧 coming soon 🚧</span>
+            )}
+          </div>
+        ))}
+      </div>
+      <p class="support-note">Payments are handled entirely by these services. This site never sees your card details.</p>
+    </div>
+  </div>
+</section>

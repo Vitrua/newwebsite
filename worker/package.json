@@ -1,0 +1,16 @@
+{
+  "name": "kugo-api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:migrate:local": "wrangler d1 migrations apply kugo --local",
+    "db:migrate:remote": "wrangler d1 migrations apply kugo --remote",
+    "build:cities": "node scripts/build-cities.mjs"
+  },
+  "devDependencies": {
+    "all-the-cities": "^3.1.0",
+    "wrangler": "^4.169.0"
+  }
+}

@@ -1,0 +1,111 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base title="Admin" noindex>
+  <section class="admin">
+    <div class="win crayon">
+      <div class="titlebar"><span class="title">admin_control_panel.exe</span><span class="btns" aria-hidden="true"><span>_</span><span>□</span><span>×</span></span></div>
+      <div class="body">
+        <p id="a-demo" hidden><b>The API isn't configured yet</b> (set <code>apiUrl</code> in <code>src/config.ts</code>). This page only works once the Worker is deployed.</p>
+
+        <form id="a-login" class="row">
+          <label for="a-token" class="pixel" style="font-size:1.2rem">Admin token</label>
+          <input id="a-token" type="password" autocomplete="current-password" style="max-width:380px" />
+          <button class="btn" type="submit">Log in</button>
+          <span class="pixel" style="color:var(--ink-soft)">Kept only in this browser tab (sessionStorage).</span>
+        </form>
+
+        <div id="a-panel" hidden>
+          <p id="a-status" style="font-size:1.3rem"></p>
+          <h3>Current poll</h3>
+          <table><thead><tr><th>City</th><th>Direction</th><th>Votes</th><th></th></tr></thead><tbody id="a-options"></tbody></table>
+
+          <h3 style="margin-top:1.2rem">Override the next destination</h3>
+          <p style="margin:.2rem 0">The override wins over the votes when Kugo arrives. Current override: <b id="a-override">none</b></p>
+          <div class="row">
+            <input id="a-search" type="search" placeholder="Search any city (e.g. Paris)…" style="max-width:380px" />
+            <button class="btn ghost" id="a-clear" type="button">Clear override</button>
+          </div>
+          <div class="results" id="a-results"></div>
+
+          <h3 style="margin-top:1.2rem">Danger zone</h3>
+          <div class="row">
+            <button class="btn pink" id="a-arrive" type="button">Make Kugo arrive NOW</button>
+            <span>Teleports him to the destination and closes this poll.</span>
+          </div>
+          <div class="row"><button class="btn ghost" id="a-logout" type="button">Log out</button></div>
+        </div>
+        <p class="vote-msg" id="a-msg" role="status"></p>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    import { DEMO, api, escapeHtml, flag, fmtDuration } from '../scripts/common';
+    const $ = (id: string) => document.getElementById(id)!;
+    let token = sessionStorage.getItem('kugo-admin') || '';
+    const msg = (t: string, err = false) => { $('a-msg').textContent = t; $('a-msg').className = `vote-msg${err ? ' err' : ''}`; };
+
+    async function call(path: string, body?: unknown) {
+      return api<any>(path, { method: body === undefined ? 'GET' : 'POST', body: body === undefined ? undefined : JSON.stringify(body), token });
+    }
+    function show(s: any) {
+      ($('a-login') as HTMLElement).hidden = true;
+      ($('a-panel') as HTMLElement).hidden = false;
+      const l = s.leg;
+      $('a-status').innerHTML = l.waiting
+        ? `Waiting in <b>${escapeHtml(l.from.name)}</b>, leaves in ${fmtDuration(l.arriveAt - Date.now())}.`
+        : `${escapeHtml(l.from.name)} → <b>${escapeHtml(l.to.name)}</b> (${l.distanceKm} km), arrives in ${fmtDuration(l.arriveAt - Date.now())}. Chosen by: ${l.chosenBy}.`;
+      $('a-override').textContent = s.admin?.override ? `${flag(s.admin.override.cc)} ${s.admin.override.name}` : 'none';
+      $('a-options').innerHTML = s.poll.options
+        .map((o: any) => `<tr><td>${flag(o.city.cc)} ${escapeHtml(o.city.name)}</td><td>${o.compass} · ${o.distanceKm} km</td><td>${o.votes}</td><td><button class="btn" data-pick="${o.city.id}">Pick this</button></td></tr>`)
+        .join('');
+    }
+    async function refresh() {
+      try { show(await call('/api/admin/state')); msg(''); }
+      catch (e: any) {
+        if (e.status === 401) { sessionStorage.removeItem('kugo-admin'); token = ''; ($('a-login') as HTMLElement).hidden = false; ($('a-panel') as HTMLElement).hidden = true; }
+        msg(e.message, true);
+      }
+    }
+    async function override(cityId: number | null) {
+      try { show(await call('/api/admin/override', { cityId })); msg(cityId ? 'Override saved.' : 'Override cleared.'); }
+      catch (e: any) { msg(e.message, true); }
+    }
+
+    if (DEMO) { ($('a-demo') as HTMLElement).hidden = false; ($('a-login') as HTMLElement).hidden = true; }
+    else if (token) refresh();
+
+    $('a-login').addEventListener('submit', (e) => {
+      e.preventDefault();
+      token = ($('a-token') as HTMLInputElement).value.trim();
+      sessionStorage.setItem('kugo-admin', token);
+      refresh();
+    });
+    $('a-logout').addEventListener('click', () => { sessionStorage.removeItem('kugo-admin'); location.reload(); });
+    $('a-clear').addEventListener('click', () => override(null));
+    document.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-pick]');
+      if (b) override(Number(b.dataset.pick));
+    });
+    $('a-arrive').addEventListener('click', async () => {
+      if (!confirm('Make Kugo arrive right now? This closes the current poll.')) return;
+      try { show(await call('/api/admin/arrive-now', {})); msg('Kugo has arrived. A new poll is open.'); }
+      catch (e: any) { msg(e.message, true); }
+    });
+    let t: number | undefined;
+    $('a-search').addEventListener('input', (e) => {
+      clearTimeout(t);
+      const q = (e.target as HTMLInputElement).value;
+      t = window.setTimeout(async () => {
+        if (q.trim().length < 2) { $('a-results').innerHTML = ''; return; }
+        try {
+          const r = await call(`/api/admin/cities?q=${encodeURIComponent(q)}`);
+          $('a-results').innerHTML = r.results
+            .map((c: any) => `<button class="btn ghost" data-pick="${c.id}">${flag(c.cc)} ${escapeHtml(c.name)} (${c.cc}, pop. ${c.pop.toLocaleString('en')})</button>`)
+            .join('') || '<p>No match.</p>';
+        } catch (err: any) { msg(err.message, true); }
+      }, 250);
+    });
+  </script>
+</Base>
