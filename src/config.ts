@@ -16,7 +16,7 @@ export const SITE = {
   apiUrl: '',
 
   /** Cloudflare Turnstile SITE key (public). Leave empty until you set Turnstile up. */
-  turnstileSiteKey: '',
+  turnstileSiteKey: '0x4AAAAAAGZ61Pn15phZjsby',
 
   youtube: {
     channelId: 'UCtfyE9tc82A9m5aNKg3T-1g',
