@@ -79,7 +79,6 @@ export const SITE = {
 
   social: [
     { label: 'YouTube', url: 'https://www.youtube.com/@Vitrua' },
-    { label: 'GitHub', url: 'https://github.com/Vitrua' },
   ],
 
   /** Contact email shown in the footer and privacy page. Leave empty to hide. */
