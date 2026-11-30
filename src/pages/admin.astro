@@ -26,6 +26,7 @@ import Window from '../components/Window.astro';
         </div>
         <div class="results" id="a-results"></div>
         <div class="row"><button class="btn pink" id="a-arrive" type="button">Make the traveler arrive NOW</button><span>Teleports to the destination and closes this poll.</span></div>
+        <div class="row"><button class="btn" id="a-redraw" type="button">Redraw routes</button><span>Street routes for trips drawn as straight lines. Times and distances of past trips don't change.</span></div>
 
         <h3>Cheers</h3>
         <table><thead><tr><th>#</th><th>Name / message</th><th>Status</th><th></th></tr></thead><tbody id="a-comments"></tbody></table>
@@ -66,7 +67,9 @@ import Window from '../components/Window.astro';
       const l = t.leg;
       $('a-status').innerHTML = l.waiting
         ? `${escapeHtml(t.name)} waits in <b>${escapeHtml(l.from.name)}</b>, leaves in ${fmtDuration(l.arriveAt - Date.now())}.`
-        : `${escapeHtml(l.from.name)} → <b>${escapeHtml(l.to.name)}</b> (${l.distanceKm} km), arrives in ${fmtDuration(l.arriveAt - Date.now())}. Chosen by: ${l.chosenBy}. Boosts: ${Math.round(l.boostMs / 60e3)} min.`;
+        : `${escapeHtml(l.from.name)} → <b>${escapeHtml(l.to.name)}</b> (${l.distanceKm} km), arrives in ${fmtDuration(l.arriveAt - Date.now())}. Chosen by: ${l.chosenBy}. Boosts: ${Math.round(l.boostMs / 60e3)} min. Route: ${t.admin?.routeSrc === 'straight' ? 'straight line' : `streets (${t.admin?.routeSrc})`}.`
+          + `<br>Votes ${t.poll.closed ? 'closed' : `close in ${fmtDuration(t.poll.closesAt - Date.now())}`}.`
+          + (t.admin?.plan ? ` Planned next: <b>${escapeHtml(t.admin.plan.to.name)}</b> (${t.admin.plan.by}, ${t.admin.plan.src === 'straight' ? 'straight line' : `${t.admin.plan.km} km on streets via ${t.admin.plan.src}`}).` : '');
       $('a-override').textContent = t.admin?.override ? `${flag(t.admin.override.cc)} ${t.admin.override.name}` : 'none';
       $('a-options').innerHTML = t.poll.options
         .map((o: any) => `<tr><td>${flag(o.city.cc)} ${escapeHtml(o.city.name)}${o.crossing ? ' (sea)' : ''}</td><td>${o.compass} · ${o.distanceKm} km · ${Object.entries(o.modes).map(([m, k]) => `${MODE_ICON[m]} ${k}`).join(' ')}</td><td>${o.votes}</td><td><button class="btn" data-pick="${o.city.id}">Pick this</button></td></tr>`)
@@ -99,6 +102,18 @@ import Window from '../components/Window.astro';
     $('a-logout').addEventListener('click', () => { sessionStorage.removeItem('kugo-admin'); location.reload(); });
     $('a-traveler').addEventListener('change', () => state && show(state));
     $('a-clear').addEventListener('click', () => act(() => call('/api/admin/override', { traveler: traveler(), cityId: null }), 'Override cleared.'));
+    $('a-redraw').addEventListener('click', async () => {
+      msg('Asking the routing service… (about 1 second per trip)');
+      try {
+        const r = await call('/api/admin/redraw', { traveler: traveler() });
+        show(r.state);
+        const parts = [`${r.redrawn} redrawn`];
+        if (r.sea) parts.push(`${r.sea} over the sea (kept straight)`);
+        if (r.failed) parts.push(`${r.failed} failed (service busy? try again later)`);
+        if (r.remaining) parts.push(`${r.remaining} more: press again`);
+        msg(r.redrawn + r.sea + r.failed ? `Done: ${parts.join(', ')}.` : 'Nothing to redraw: every trip already has its route.');
+      } catch (e: any) { msg(e.message, true); }
+    });
     $('a-arrive').addEventListener('click', () => { if (confirm('Make the traveler arrive right now? This closes the current poll.')) act(() => call('/api/admin/arrive-now', { traveler: traveler() }), 'Arrived. A new poll is open.'); });
     $('a-add').addEventListener('submit', (e) => {
       e.preventDefault();

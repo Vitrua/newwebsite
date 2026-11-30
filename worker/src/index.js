@@ -13,33 +13,33 @@
 //   POST /api/webhooks/polar        Polar (Standard Webhooks signature)
 // Admin (Authorization: Bearer ADMIN_TOKEN)
 //   GET  /api/admin/state           POST /api/admin/override { traveler, cityId|null }
-//   POST /api/admin/arrive-now { traveler }   GET /api/admin/cities?q=
+//   POST /api/admin/arrive-now { traveler }   POST /api/admin/redraw { traveler }   GET /api/admin/cities?q=
 //   GET  /api/admin/cheers          POST /api/admin/cheers/:id { status }
 //   GET  /api/admin/supporters      POST /api/admin/supporters { name, months, showName, thank }
 //   POST /api/admin/supporters/:id  { name?, showName?, hidden?, memberUntil? }
 import { adminListCheers, adminSetCheer, latestCheers, listCheers, postCheer } from './cheers.js';
 import { CITIES, searchCities } from './geo.js';
-import { activeLeg, advanceAll, advanceTraveler } from './journey.js';
-import { cityOut, travelerState } from './state.js';
+import { activeLeg, advanceAll, advanceTraveler, config, planNext, pollClosesAt, redrawRoutes } from './journey.js';
+import { clearHistoryCache, cityOut, travelerState } from './state.js';
 import { adminAddSupporter, adminEditSupporter, adminListSupporters, githubWebhook, kofiWebhook, listSupporters, polarWebhook } from './supporters.js';
 import { TRAVELERS, travelerById } from './travelers.js';
 import { callerId, corsHeaders, isAdmin, json, verifyTurnstile } from './util.js';
 
-async function fullState(req, env, { admin = false } = {}) {
-  const legs = await advanceAll(env.DB, env);
+async function fullState(req, env, { admin = false, ctx = null } = {}) {
+  const legs = await advanceAll(env.DB, env, Date.now(), ctx);
   const travelers = [];
   for (const { traveler, leg } of legs) travelers.push(await travelerState(req, env, traveler, leg, { admin }));
   const cheers = await latestCheers(env);
   return { now: Date.now(), travelers, cheers, turnstile: Boolean(env.TURNSTILE_SECRET), moderation: env.COMMENTS_MODERATION === 'true' };
 }
 
-async function handle(req, env) {
+async function handle(req, env, ctx) {
   const url = new URL(req.url);
   const path = url.pathname.replace(/\/+$/, '');
   const m = req.method;
   if (m === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(req, env) });
 
-  if (path === '/api/state' && m === 'GET') return json(await fullState(req, env), 200, req, env);
+  if (path === '/api/state' && m === 'GET') return json(await fullState(req, env, { ctx }), 200, req, env);
 
   if (path === '/api/vote' && m === 'POST') {
     const body = await req.json().catch(() => ({}));
@@ -48,8 +48,9 @@ async function handle(req, env) {
     const legRow = await env.DB.prepare('SELECT traveler FROM legs WHERE id = ?').bind(legId).first();
     const t = legRow && travelerById(legRow.traveler);
     if (!t) return json({ error: 'Unknown round.' }, 400, req, env);
-    const leg = await advanceTraveler(env.DB, env, t);
+    const leg = await advanceTraveler(env.DB, env, t, Date.now(), ctx);
     if (leg.id !== legId) return json({ error: 'This round just ended. Refresh to see where Kugo went!' }, 409, req, env);
+    if (Date.now() >= pollClosesAt(leg, config(env, t))) return json({ error: `Votes are closed: ${t.name} is already planning the route. A new round opens when he arrives!`, traveler: await travelerState(req, env, t, leg) }, 409, req, env);
     const ok = await env.DB.prepare('SELECT 1 FROM options WHERE leg_id = ? AND city_id = ?').bind(legId, cityId).first();
     if (!ok) return json({ error: 'That city is not on the ballot.' }, 400, req, env);
     if (!(await verifyTurnstile(body.turnstileToken, req, env))) return json({ error: 'Bot check failed, please try again.' }, 403, req, env);
@@ -86,12 +87,20 @@ async function handle(req, env) {
       const leg = await advanceTraveler(env.DB, env, t);
       if (cityId === leg.to_id) return json({ error: `${t.name} is already heading there.` }, 400, req, env);
       await env.DB.prepare('UPDATE legs SET override_city_id = ? WHERE id = ?').bind(cityId, leg.id).run();
+      // votes already closed: plan the route to the new choice right away
+      if (Date.now() >= pollClosesAt(leg, config(env, t))) await planNext(env.DB, env, t, await activeLeg(env.DB, t.id), { force: true });
       return json(await fullState(req, env, { admin: true }), 200, req, env);
     }
     if (path === '/api/admin/arrive-now' && m === 'POST') {
       const leg = await activeLeg(env.DB, t.id);
+      if (leg && leg.from_id !== leg.to_id) await planNext(env.DB, env, t, leg); // make sure the next route is ready
       if (leg) await env.DB.prepare('UPDATE legs SET arrive_at = ? WHERE id = ?').bind(Date.now(), leg.id).run();
       return json(await fullState(req, env, { admin: true }), 200, req, env);
+    }
+    if (path === '/api/admin/redraw' && m === 'POST') {
+      const result = await redrawRoutes(env.DB, env, t);
+      clearHistoryCache();
+      return json({ ...result, state: await fullState(req, env, { admin: true }) }, 200, req, env);
     }
     if (path === '/api/admin/cities' && m === 'GET') return json({ results: searchCities(url.searchParams.get('q') || '').map(cityOut) }, 200, req, env);
     if (path === '/api/admin/cheers' && m === 'GET') return adminListCheers(req, env);
@@ -107,15 +116,15 @@ async function handle(req, env) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     try {
-      return await handle(req, env);
+      return await handle(req, env, ctx);
     } catch (err) {
       console.error(err);
       return json({ error: 'Something went quack. Try again in a moment.' }, 500, req, env);
     }
   },
   async scheduled(_event, env) {
-    await advanceAll(env.DB, env);
+    await advanceAll(env.DB, env, Date.now(), null); // the cron waits for route planning itself
   },
 };

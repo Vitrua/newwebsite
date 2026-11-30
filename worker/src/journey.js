@@ -3,7 +3,8 @@
 // leg whose arrival time has passed and starts the next one. All choices are deterministic for a
 // given database state, so two requests advancing at the same moment produce identical rows and
 // `INSERT OR IGNORE` (on the unique traveler+seq) makes the second one a no-op.
-import { CITIES, pickCandidates, routeBetween, seededRandom } from './geo.js';
+import { CITIES, isSeaTrip, pickCandidates, routeBetween, seededRandom } from './geo.js';
+import { streetRoute } from './routing.js';
 import { TRAVELERS } from './travelers.js';
 
 export function config(env, traveler = {}) {
@@ -25,6 +26,8 @@ export function config(env, traveler = {}) {
     supportBoostMinutesMember: n(env.SUPPORT_BOOST_MINUTES_MEMBER, 60),
     supportBoostWindowMin: n(env.SUPPORT_BOOST_WINDOW_MIN, 10),
     candidates: 5,
+    routeLockMin: n(env.ROUTE_LOCK_MIN, 20), // polls close this many minutes before arrival, to plan the street route
+    maxRouteRatio: n(env.MAX_ROUTE_RATIO, 2.5), // a street route longer than 2.5× the straight line is ignored
   };
 }
 
@@ -77,6 +80,87 @@ async function ensureStarted(db, t, cfg, now) {
   return activeLeg(db, t.id);
 }
 
+/** When the vote for the city after `leg` closes: a little before arrival, so the route can be planned. */
+export function pollClosesAt(leg, cfg) {
+  if (leg.from_id === leg.to_id) return leg.arrive_at; // waiting in the start city: no route to plan yet
+  return Math.max(leg.depart_at, leg.arrive_at - cfg.routeLockMin * 60e3);
+}
+
+export function legPlan(leg) {
+  if (!leg?.plan) return null;
+  try {
+    const p = JSON.parse(leg.plan);
+    // an admin override set after the plan was made wins: the plan is stale
+    if (leg.override_city_id && leg.override_city_id !== p.to) return null;
+    return p;
+  } catch {
+    return null;
+  }
+}
+
+const planning = new Set();
+/**
+ * The poll is closed: decide the winner and ask a routing service for the street route (once per leg).
+ * Stored on the leg as `plan`; the next leg is created from it on arrival.
+ */
+export async function planNext(db, env, t, leg, { force = false } = {}) {
+  const cfg = config(env, t);
+  if (planning.has(leg.id)) return;
+  if (!force && legPlan(leg)) return;
+  planning.add(leg.id);
+  try {
+    const { cityId, by } = await decideNext(db, leg, cfg);
+    const from = CITIES.get(leg.to_id);
+    const to = CITIES.get(cityId);
+    const r = from && to && from.id !== to.id ? await streetRoute(from, to, cfg, env) : null;
+    const plan = r ? { to: cityId, by, route: { src: r.src, km: r.km, segs: r.segs, path: r.path }, trail: r.trail } : { to: cityId, by, route: null };
+    await db.prepare("UPDATE legs SET plan = ? WHERE id = ? AND status = 'active'").bind(JSON.stringify(plan), leg.id).run();
+  } catch (e) {
+    console.error('planNext', e);
+  } finally {
+    planning.delete(leg.id);
+  }
+}
+
+/**
+ * Admin "Redraw routes": give street routes to trips made with the straight line (older trips, or when the
+ * routing services were down). Past trips only get their drawing (`trail`): distances and times stay the same.
+ * The current trip gets its full street path but keeps its arrival time. At most `limit` trips per call,
+ * one per second, to be gentle with the free routing servers.
+ */
+export async function redrawRoutes(db, env, t, { limit = 8 } = {}) {
+  const cfg = config(env, t);
+  const { results } = await db
+    .prepare("SELECT * FROM legs WHERE traveler = ? AND from_id != to_id AND ((status = 'done' AND trail IS NULL) OR (status = 'active' AND route IS NULL AND trail IS NULL)) ORDER BY seq")
+    .bind(t.id)
+    .all();
+  const out = { redrawn: 0, sea: 0, failed: 0, remaining: Math.max(0, results.length - limit) };
+  for (const [i, leg] of results.slice(0, limit).entries()) {
+    const from = CITIES.get(leg.from_id), to = CITIES.get(leg.to_id);
+    if (!from || !to) continue;
+    if (isSeaTrip(routeBetween(from, to, cfg))) {
+      // over the sea: the straight line is right; remember that so it isn't tried again
+      await db.prepare("UPDATE legs SET trail = '' WHERE id = ?").bind(leg.id).run();
+      out.sea++;
+      continue;
+    }
+    if (i > 0) await new Promise((r) => setTimeout(r, 1100));
+    const r = await streetRoute(from, to, cfg, env);
+    if (!r) {
+      out.failed++;
+      continue;
+    }
+    if (leg.status === 'done') {
+      await db.prepare('UPDATE legs SET trail = ? WHERE id = ?').bind(r.trail, leg.id).run();
+    } else {
+      const route = { src: r.src, km: r.km, segs: r.segs, path: r.path };
+      await db.prepare("UPDATE legs SET route = ?, trail = ?, distance_km = ? WHERE id = ? AND status = 'active'").bind(JSON.stringify(route), r.trail, r.km, leg.id).run();
+    }
+    out.redrawn++;
+  }
+  return out;
+}
+
 /** Decide where the traveler goes after `leg`. Returns { cityId, by }. */
 async function decideNext(db, leg, cfg) {
   if (leg.override_city_id && CITIES.has(leg.override_city_id)) return { cityId: leg.override_city_id, by: 'admin' };
@@ -103,14 +187,17 @@ async function decideNext(db, leg, cfg) {
  * MAX_STEPS legs per traveler. If it's further behind (site offline for weeks), later requests/cron continue.
  */
 const MAX_STEPS = 4;
-export async function advanceTraveler(db, env, t, now = Date.now()) {
+export async function advanceTraveler(db, env, t, now = Date.now(), ctx = null) {
   const cfg = config(env, t);
   let leg = await ensureStarted(db, t, cfg, now);
   for (let i = 0; i < MAX_STEPS && leg && leg.arrive_at <= now; i++) {
-    const { cityId, by } = await decideNext(db, leg, cfg);
+    const plan = legPlan(leg);
+    const { cityId, by } = plan && CITIES.has(plan.to) ? { cityId: plan.to, by: plan.by } : await decideNext(db, leg, cfg);
     const from = CITIES.get(leg.to_id);
     const to = CITIES.get(cityId);
-    const route = routeBetween(from, to, cfg);
+    // the planned street route if there is one, otherwise the straight line (walk / swim / fly)
+    const street = plan && plan.to === cityId && plan.route ? plan.route : null;
+    const route = street ? { distanceKm: street.km, hours: streetHours(street, cfg) } : routeBetween(from, to, cfg);
     const depart = leg.arrive_at;
     const arrive = depart + Math.max(60e3, Math.round(route.hours * 3600e3));
     const visited = await visitedSet(db, t.id);
@@ -120,18 +207,30 @@ export async function advanceTraveler(db, env, t, now = Date.now()) {
     await db.batch([
       db.prepare("UPDATE legs SET status = 'done' WHERE id = ? AND status = 'active'").bind(leg.id),
       db
-        .prepare("INSERT OR IGNORE INTO legs (traveler, seq, from_id, to_id, depart_at, arrive_at, distance_km, chosen_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-        .bind(t.id, seq, from.id, to.id, depart, arrive, Math.round(route.distanceKm * 10) / 10, by),
+        .prepare('INSERT OR IGNORE INTO legs (traveler, seq, from_id, to_id, depart_at, arrive_at, distance_km, chosen_by, route, trail) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(t.id, seq, from.id, to.id, depart, arrive, Math.round(route.distanceKm * 10) / 10, by, street ? JSON.stringify(street) : null, street ? plan.trail : null),
       ...optionInserts(db, t.id, seq, cands),
     ]);
     leg = await activeLeg(db, t.id);
   }
+  // poll closed and no route yet: plan it (in the background for visitors, so their page isn't slowed down)
+  if (leg && leg.from_id !== leg.to_id && now >= pollClosesAt(leg, cfg) && now < leg.arrive_at && !legPlan(leg)) {
+    const p = planNext(db, env, t, leg);
+    if (ctx) ctx.waitUntil(p);
+    else await p;
+  }
   return leg;
 }
 
-export async function advanceAll(db, env, now = Date.now()) {
+function streetHours(street, cfg) {
+  let h = 0;
+  for (const [mode, d0, d1] of street.segs) h += ((d1 - d0) * street.km) / (mode === 'swim' ? cfg.swimKmh : mode === 'fly' ? cfg.flyKmh : cfg.walkKmh);
+  return h;
+}
+
+export async function advanceAll(db, env, now = Date.now(), ctx = null) {
   const legs = [];
-  for (const t of TRAVELERS) legs.push({ traveler: t, leg: await advanceTraveler(db, env, t, now) });
+  for (const t of TRAVELERS) legs.push({ traveler: t, leg: await advanceTraveler(db, env, t, now, ctx) });
   return legs;
 }
 

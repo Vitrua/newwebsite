@@ -24,6 +24,10 @@ MIN_HOP_KM = "20"                # no candidate closer than this
 MAX_HOP_KM = "120"               # look for candidates within this radius first (widens automatically)
 MAX_CROSSING_KM = "450"          # how far away an "across the sea" option may be
 BACK_CONE_DEG = "60"             # exclude cities within ±60° of the way the traveler came from
+# Street routes (free OpenStreetMap routing services, tried in this order; straight line if none works)
+ROUTERS = "osrm,valhalla,ors"    # osrm/valhalla = FOSSGIS public servers; ors needs the ORS_API_KEY secret
+ROUTE_LOCK_MIN = "20"            # votes close this many minutes before arrival, to plan the route
+MAX_ROUTE_RATIO = "2.5"          # ignore street routes longer than 2.5× the straight line (use the straight line)
 # Cheers & supporters
 BOOST_MINUTES = "5"              # each cheer makes the traveler arrive this much earlier
 MAX_BOOST_SHARE = "0.25"         # cheers can shorten a trip by at most 25%
@@ -40,3 +44,4 @@ ALLOWED_ORIGINS = "https://vitrua.top,https://www.vitrua.top,http://localhost:43
 #   KOFI_VERIFICATION_TOKEN  from Ko-fi → Settings → API → Webhooks → Advanced
 #   GITHUB_WEBHOOK_SECRET    a random string you also paste in GitHub Sponsors → Webhooks
 #   POLAR_WEBHOOK_SECRET     optional, from Polar → Settings → Webhooks
+#   ORS_API_KEY              optional, a free openrouteservice.org key (third routing fallback)

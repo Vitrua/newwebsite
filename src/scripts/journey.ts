@@ -14,9 +14,9 @@ interface Traveler {
   id: string;
   name: string;
   speeds: { walk: number; swim: number; fly: number };
-  leg: { id: number; from: City; to: City; departAt: number; arriveAt: number; boostMs: number; distanceKm: number; chosenBy: string; waiting: boolean; segments: Segment[] };
-  poll: { closesAt: number; options: Option[]; totalVotes: number; myVote: number | null };
-  stops: { city: City; arrivedAt: number; chosenBy?: string }[];
+  leg: { id: number; from: City; to: City; departAt: number; arriveAt: number; boostMs: number; distanceKm: number; chosenBy: string; waiting: boolean; segments: Segment[]; path?: string | null };
+  poll: { closesAt: number; closed?: boolean; next?: City | null; options: Option[]; totalVotes: number; myVote: number | null };
+  stops: { city: City; arrivedAt: number; chosenBy?: string; trail?: string }[];
   stats: { kmTravelledBefore: number; citiesVisited: number };
   boosts: Boost[];
 }
@@ -59,6 +59,86 @@ function drawLeg(t: Traveler) {
   const to = near(t.leg.to, from.lon);
   return { stops, from, to, options: t.poll.options.map((o) => ({ ...o, city: near(o.city, to.lon) })) };
 }
+// ───────── street paths (encoded polylines from the server) ─────────
+type Pt = [number, number];
+function decode(str: string): Pt[] {
+  const pts: Pt[] = [];
+  let i = 0, lat = 0, lon = 0;
+  const next = () => {
+    let r = 0, sh = 0, b: number;
+    do {
+      b = str.charCodeAt(i++) - 63;
+      r |= (b & 0x1f) << sh;
+      sh += 5;
+    } while (b >= 0x20 && i <= str.length);
+    return r & 1 ? ~(r >> 1) : r >> 1;
+  };
+  while (i < str.length) {
+    lat += next();
+    lon += next();
+    pts.push([lat / 1e5, lon / 1e5]);
+  }
+  return pts;
+}
+interface Path { pts: Pt[]; cum: number[] }
+const pathCache = new Map<string, Path>();
+/** Decoded path with longitudes unwrapped next to `refLon` and cumulative lengths (for "x% along"). */
+function pathOf(enc: string | null | undefined, refLon: number): Path | null {
+  if (!enc) return null;
+  const key = `${refLon.toFixed(3)}|${enc}`;
+  let p = pathCache.get(key);
+  if (!p) {
+    const pts = decode(enc);
+    if (pts.length < 2) return null;
+    let ref = refLon;
+    for (const q of pts) {
+      while (q[1] - ref > 180) q[1] -= 360;
+      while (q[1] - ref < -180) q[1] += 360;
+      ref = q[1];
+    }
+    const cum = [0];
+    for (let i = 1; i < pts.length; i++) {
+      const dy = pts[i][0] - pts[i - 1][0], dx = (pts[i][1] - pts[i - 1][1]) * Math.cos(rad(pts[i][0]));
+      cum.push(cum[i - 1] + Math.hypot(dx, dy));
+    }
+    p = { pts, cum };
+    if (pathCache.size > 60) pathCache.clear();
+    pathCache.set(key, p);
+  }
+  return p;
+}
+function along(p: Path, d: number): Pt {
+  const total = p.cum[p.cum.length - 1] || 1;
+  const target = Math.min(1, Math.max(0, d)) * total;
+  let lo = 0, hi = p.cum.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (p.cum[mid] < target) lo = mid;
+    else hi = mid;
+  }
+  const seg = p.cum[hi] - p.cum[lo] || 1;
+  const k = (target - p.cum[lo]) / seg;
+  return [p.pts[lo][0] + (p.pts[hi][0] - p.pts[lo][0]) * k, p.pts[lo][1] + (p.pts[hi][1] - p.pts[lo][1]) * k];
+}
+function slice(p: Path, d0: number, d1: number): Pt[] {
+  const total = p.cum[p.cum.length - 1] || 1;
+  const out: Pt[] = [along(p, d0)];
+  for (let i = 0; i < p.pts.length; i++) if (p.cum[i] > d0 * total && p.cum[i] < d1 * total) out.push(p.pts[i]);
+  out.push(along(p, d1));
+  return out;
+}
+/** The current leg's line between distance fractions d0..d1: the street path, or the great circle. */
+function legLine(t: Traveler, d0: number, d1: number, n = 16): Pt[] {
+  const dl = drawLeg(t);
+  const p = pathOf(t.leg.path, dl.from.lon);
+  return p ? slice(p, d0, d1) : arc(dl.from, dl.to, d0, d1, n);
+}
+function legPoint(t: Traveler, d: number): Pt {
+  const dl = drawLeg(t);
+  const p = pathOf(t.leg.path, dl.from.lon);
+  return p ? along(p, d) : interp(dl.from, dl.to, d);
+}
+
 const arc = (a: City, b: City, t0 = 0, t1 = 1, n = 20) => Array.from({ length: n + 1 }, (_, i) => interp(a, b, t0 + ((t1 - t0) * i) / n));
 
 // ───────── demo data (used until SITE.apiUrl is set) ─────────
@@ -103,7 +183,7 @@ function demoState(): State {
     travelers: [{
       id: 'kugo', name: 'Kugo', speeds: sp,
       leg: { id: 1, from: VENICE, to: TREVISO, departAt, arriveAt: departAt + total * HOUR - boostMs, boostMs, distanceKm: 26.5, chosenBy: 'start', waiting: false, segments },
-      poll: { closesAt: departAt + total * HOUR - boostMs, options, totalVotes: options.reduce((a, o) => a + o.votes, 0), myVote: mine },
+      poll: { closesAt: departAt + total * HOUR - boostMs - 20 * 60e3, options, totalVotes: options.reduce((a, o) => a + o.votes, 0), myVote: mine },
       stops: [],
       stats: { kmTravelledBefore: 0, citiesVisited: 1 },
       boosts: boosts.filter((b) => now - b.at < 15 * 60e3),
@@ -141,8 +221,7 @@ function where(t: Traveler, at = now()) {
     const k = (at - rp.start) / rp.dur;
     d = rp.from + (d - rp.from) * (1 - (1 - k) ** 3); // ease-out: the traveler visibly speeds up
   }
-  const dl = drawLeg(t);
-  return { d, mode: seg.mode as Anim, pos: interp(dl.from, dl.to, d), f };
+  return { d, mode: seg.mode as Anim, pos: legPoint(t, d), f };
 }
 
 async function load() {
@@ -324,7 +403,10 @@ function drawStatic() {
     const l = layersFor(t);
     const dl = drawLeg(t);
     const past: [number, number][] = [];
-    for (let i = 1; i < dl.stops.length; i++) past.push(...arc(dl.stops[i - 1], dl.stops[i], 0, 1, 12));
+    for (let i = 1; i < dl.stops.length; i++) {
+      const tr = pathOf(t.stops[i].trail, dl.stops[i - 1].lon);
+      past.push(...(tr ? tr.pts : arc(dl.stops[i - 1], dl.stops[i], 0, 1, 12)));
+    }
     l.past.setLatLngs(past);
     l.stops.clearLayers();
     for (const st of [...dl.stops, ...(t.leg.waiting ? [] : [dl.from])]) {
@@ -358,7 +440,7 @@ function fitOptions() {
   const t = sel();
   if (!t) return;
   const dl = drawLeg(t);
-  const pts = [[dl.from.lat, dl.from.lon], [dl.to.lat, dl.to.lon], ...dl.options.map((o) => [o.city.lat, o.city.lon])] as [number, number][];
+  const pts = [[dl.from.lat, dl.from.lon], [dl.to.lat, dl.to.lon], ...dl.options.map((o) => [o.city.lat, o.city.lon]), ...(pathOf(t.leg.path, dl.from.lon)?.pts ?? [])] as [number, number][];
   map.fitBounds(L.latLngBounds(pts).pad(0.15), { maxZoom: 10 });
 }
 
@@ -367,10 +449,13 @@ function drawLive() {
     const l = layersFor(t);
     const w = where(t);
     const dl = drawLeg(t);
-    l.done.setLatLngs(t.leg.waiting ? [] : arc(dl.from, dl.to, 0, w.d, 16));
-    l.todo.setLatLngs(t.leg.waiting ? [] : arc(dl.from, dl.to, w.d, 1, 16));
+    l.done.setLatLngs(t.leg.waiting ? [] : legLine(t, 0, w.d));
+    l.todo.setLatLngs(t.leg.waiting ? [] : legLine(t, w.d, 1));
     l.marker.setLatLng(w.pos);
-    markerEl(t.id)?.classList.toggle('flip', !t.leg.waiting && dl.to.lon < w.pos[1] - 1e-6);
+    // face the way he is walking right now (streets bend), falling back to the destination
+    const ahead = t.leg.waiting ? null : legPoint(t, Math.min(1, w.d + 0.01));
+    const dx = ahead ? ahead[1] - w.pos[1] : 0;
+    markerEl(t.id)?.classList.toggle('flip', !t.leg.waiting && (Math.abs(dx) > 1e-6 ? dx < 0 : dl.to.lon < w.pos[1] - 1e-6));
     markerEl(t.id)?.classList.toggle('turbo', Boolean(turbo(t)));
     updateAnim(t, w.mode);
     if (follow && t.id === selected) map.panTo(w.pos, { animate: false });
@@ -422,7 +507,13 @@ function tick() {
   $('progress-bar').style.width = `${Math.max(0, p) * 100}%`;
   $('progress-label').textContent = t.leg.waiting ? 'packing…' : `${(w.d * 100).toFixed(1)}%`;
   $('countdown').textContent = left > 0 ? fmtDuration(left) : 'any second now…';
-  $('poll-closes').textContent = left > 0 ? fmtDuration(left) : 'now';
+  const pollLeft = t.poll.closesAt - at;
+  $('poll-closes').textContent = pollLeft > 0 ? fmtDuration(pollLeft) : 'closed';
+  if (pollLeft <= 0 && !t.poll.closed && !pollClosedShown.has(t.leg.id)) {
+    pollClosedShown.add(t.leg.id);
+    renderPoll(t);
+    setTimeout(() => load(), 4000); // fetch the winner
+  }
   const togo = t.leg.waiting ? 0 : t.leg.distanceKm * (1 - w.d);
   $('st-togo').textContent = t.leg.waiting ? '-' : `${togo.toFixed(2)} km`;
   $('st-total').textContent = `${(t.stats.kmTravelledBefore + (t.leg.waiting ? 0 : t.leg.distanceKm * w.d)).toFixed(2)} km`;
@@ -446,6 +537,7 @@ function tick() {
   }
 }
 let reloading = false;
+const pollClosedShown = new Set<number>();
 
 // ───────── postcard facts ─────────
 const factCache = new Map<number, { text: string; source: string } | null>();
@@ -495,20 +587,27 @@ async function renderPostcard(c: City, heading: string) {
 
 // ───────── poll ─────────
 function renderPoll(t: Traveler) {
-  const voted = t.poll.myVote !== null;
+  const closed = Boolean(t.poll.closed) || (!t.leg.waiting && now() >= t.poll.closesAt);
+  const voted = t.poll.myVote !== null || closed;
+  const win = t.poll.next?.id ?? null;
+  const res = $('poll-result');
+  res.hidden = !closed;
+  res.innerHTML = !closed ? '' : t.poll.next
+    ? `Votes are in! Next stop after ${escapeHtml(t.leg.to.name)}: <b>${flag(t.poll.next.cc)} ${escapeHtml(t.poll.next.name)}</b>. ${escapeHtml(t.name)} is planning the route. A new round opens when he arrives.`
+    : `Votes are in! ${escapeHtml(t.name)} is counting them and planning the route…`;
   $('poll-after').textContent = t.leg.waiting ? t.leg.from.name : t.leg.to.name;
   $('poll-total').textContent = `${t.poll.totalVotes} vote${t.poll.totalVotes === 1 ? '' : 's'}`;
   $('options').innerHTML = t.poll.options
     .map((o) => {
       const pct = t.poll.totalVotes ? Math.round((o.votes / t.poll.totalVotes) * 100) : 0;
       const modes = Object.entries(o.modes).map(([m, km]) => `<span class="pill ${m}">${MODE_ICON[m]} ${km} km</span>`).join('');
-      return `<li class="option crayon-box${t.poll.myVote === o.city.id ? ' mine' : ''}${o.crossing ? ' sea' : ''}">
+      return `<li class="option crayon-box${t.poll.myVote === o.city.id || win === o.city.id ? ' mine' : ''}${o.crossing ? ' sea' : ''}">
         ${o.crossing ? '<span class="pill sea">across the sea!</span>' : ''}
         <span class="name">${flag(o.city.cc)} ${escapeHtml(o.city.name)}</span>
         <span class="meta"><svg class="arrow" viewBox="0 0 24 24" style="transform:rotate(${o.bearing}deg)" aria-hidden="true"><path d="M12 2 L19 20 L12 15 L5 20 Z" fill="#f29a2e" stroke="#2b1d14" stroke-width="2" stroke-linejoin="round"/></svg>${o.compass} · ${o.distanceKm} km · ~${fmtShort(o.hours)}</span>
         <span class="modes">${modes}</span>
         ${voted ? `<span class="bar" title="${o.votes} votes"><i style="width:${pct}%"></i></span><span class="ui" style="font-size:.85rem">${o.votes} vote${o.votes === 1 ? '' : 's'} · ${pct}%</span>` : ''}
-        <button class="btn${voted ? '' : ' duck'}" data-vote="${o.city.id}" ${voted ? 'disabled' : ''}>${t.poll.myVote === o.city.id ? '✔ Your pick!' : voted ? 'Voted' : 'Go here!'}</button>
+        <button class="btn${voted ? '' : ' duck'}" data-vote="${o.city.id}" ${voted ? 'disabled' : ''}>${win === o.city.id ? '★ Next stop!' : t.poll.myVote === o.city.id ? '✔ Your pick!' : closed ? 'Closed' : voted ? 'Voted' : 'Go here!'}</button>
       </li>`;
     })
     .join('');

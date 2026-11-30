@@ -123,6 +123,7 @@ On the free plan you can never be charged: if a limit is hit, the API answers wi
 | 100,000 Worker requests/day | 1 request per minute per visible tab, 1 per 5 min if the visitor is idle, none in hidden tabs; cheers ride along in the same request; cron every 10 min = 144/day. ≈ 1,600 hours of active viewing per day. |
 | 10 ms CPU per request | Map/route maths is cached; picking new cities runs only when a leg ends (~3 ms). |
 | 5 M D1 rows read/day | Past trip and cheers are cached in memory; a normal refresh reads ~15 rows. The Pond is cached by version. |
+| Street routes | One request to a free OpenStreetMap routing service per leg (when the votes close), not per visitor. Stored in D1 and simplified to ≤ 400 points. If the service is down: straight line. |
 | 100,000 D1 rows written/day | Only votes, cheers (1 per person per 10 min), supporters and the visitor counter write. |
 
 Check usage anytime: Cloudflare dashboard → *Workers & Pages → kugo-api → Metrics* and *D1 → kugo → Metrics*.
@@ -171,6 +172,9 @@ It gets its own journey, own polls and own marker; tabs appear above the map aut
 | `START_WAIT_HOURS` | `24` | wait in the start city, only if a traveler has no `firstDestinationId` (Kugo goes straight to Treviso) |
 | `MIN_HOP_KM` / `MAX_HOP_KM` | `20` / `120` | candidate distance range (widens automatically) |
 | `BACK_CONE_DEG` | `60` | no candidates within ±60° of the direction he came from |
+| `ROUTERS` | `osrm,valhalla,ors` | free street-routing services, tried in order (straight line if none answers) |
+| `ROUTE_LOCK_MIN` | `20` | votes close this many minutes before arrival, so the street route can be planned |
+| `MAX_ROUTE_RATIO` | `2.5` | a street route longer than 2.5× the straight line is ignored |
 
 How the options are chosen: cities with 30,000+ inhabitants (GeoNames), never already visited, one per direction "sector", preferring big and near ones. When the current city is on the coast, at least one option is **across the sea** (Kugo flies). Routes are straight lines; a world land/water map (Natural Earth, ~4 km resolution) decides walk / swim / fly per stretch. Keep `boostMinutes` in `src/config.ts` equal to `BOOST_MINUTES`.
 

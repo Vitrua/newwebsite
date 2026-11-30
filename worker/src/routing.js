@@ -1,0 +1,250 @@
+// Street routes. When a poll closes (a little before arrival), the Worker asks a free routing service once
+// for a walking route to the winning city, simplifies it and stores it on the leg. Every visitor then gets
+// the same path, so Kugo is in the same spot for everyone. If no service answers sensibly, or the trip
+// crosses the sea, the straight-line route (walk/swim/fly) is used instead.
+import { distanceKm, isSeaTrip, routeBetween } from './geo.js';
+import { isLand } from './land.js';
+
+const UA = 'Vitrua.top Kugo journey (https://vitrua.top)';
+const MAX_POINTS = 400; // stored path
+const TRAIL_POINTS = 30; // tiny version for the "trip so far" line
+
+// ───────── polyline (Google format) ─────────
+export function encodePolyline(pts, factor = 1e5) {
+  let out = '', pLat = 0, pLon = 0;
+  const enc = (v) => {
+    v = v < 0 ? ~(v << 1) : v << 1;
+    let s = '';
+    while (v >= 0x20) {
+      s += String.fromCharCode((0x20 | (v & 0x1f)) + 63);
+      v >>= 5;
+    }
+    return s + String.fromCharCode(v + 63);
+  };
+  for (const [lat, lon] of pts) {
+    const a = Math.round(lat * factor), b = Math.round(lon * factor);
+    out += enc(a - pLat) + enc(b - pLon);
+    pLat = a;
+    pLon = b;
+  }
+  return out;
+}
+
+export function decodePolyline(str, factor = 1e5) {
+  const pts = [];
+  let i = 0, lat = 0, lon = 0;
+  const next = () => {
+    let r = 0, sh = 0, b;
+    do {
+      b = str.charCodeAt(i++) - 63;
+      r |= (b & 0x1f) << sh;
+      sh += 5;
+    } while (b >= 0x20 && i <= str.length);
+    return r & 1 ? ~(r >> 1) : r >> 1;
+  };
+  while (i < str.length) {
+    lat += next();
+    lon += next();
+    pts.push([lat / factor, lon / factor]);
+  }
+  return pts;
+}
+
+// ───────── geometry helpers ─────────
+const R = 6371;
+const toRad = (d) => (d * Math.PI) / 180;
+function hav(a, b) {
+  const dLat = toRad(b[0] - a[0]), dLon = toRad(b[1] - a[1]);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a[0])) * Math.cos(toRad(b[0])) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+export function pathKm(pts) {
+  let s = 0;
+  for (let i = 1; i < pts.length; i++) s += hav(pts[i - 1], pts[i]);
+  return s;
+}
+
+/** Drop points closer than `minKm` to the previous kept one (linear, cheap: protects the CPU budget). */
+function thin(pts, minKm) {
+  const out = [pts[0]];
+  for (let i = 1; i < pts.length - 1; i++) if (hav(out[out.length - 1], pts[i]) >= minKm) out.push(pts[i]);
+  out.push(pts[pts.length - 1]);
+  return out;
+}
+
+/** Douglas–Peucker (iterative), tolerance in degrees on an equirectangular projection. */
+function dp(pts, tol) {
+  if (pts.length < 3) return pts;
+  const k = Math.cos(toRad(pts[0][0]));
+  const keep = new Uint8Array(pts.length);
+  keep[0] = keep[pts.length - 1] = 1;
+  const stack = [[0, pts.length - 1]];
+  while (stack.length) {
+    const [s, e] = stack.pop();
+    const ax = pts[s][1] * k, ay = pts[s][0], bx = pts[e][1] * k, by = pts[e][0];
+    const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
+    let best = -1, bi = -1;
+    for (let i = s + 1; i < e; i++) {
+      const px = pts[i][1] * k, py = pts[i][0];
+      let t = len2 ? ((px - ax) * dx + (py - ay) * dy) / len2 : 0;
+      t = Math.max(0, Math.min(1, t));
+      const d = (px - ax - t * dx) ** 2 + (py - ay - t * dy) ** 2;
+      if (d > best) {
+        best = d;
+        bi = i;
+      }
+    }
+    if (bi > 0 && best > tol * tol) {
+      keep[bi] = 1;
+      stack.push([s, bi], [bi, e]);
+    }
+  }
+  return pts.filter((_, i) => keep[i]);
+}
+
+/** Simplify until at most `max` points remain. */
+export function simplifyTo(pts, max) {
+  let out = pts.length > 4 * max ? thin(pts, pathKm(pts) / (4 * max)) : pts;
+  for (let tol = 0.00015; out.length > max; tol *= 1.8) out = dp(out, tol);
+  return out;
+}
+
+/** Walk/swim pieces along the path: long stretches over water (ferries, lagoon causeways) are swum. */
+function pathSegments(pts, totalKm, cfg) {
+  const runs = [];
+  let acc = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const len = hav(pts[i - 1], pts[i]);
+    // sample each edge every ~2 km
+    const n = Math.max(1, Math.ceil(len / 2));
+    for (let j = 0; j < n; j++) {
+      const f = (j + 0.5) / n;
+      const land = isLand(pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f);
+      const piece = len / n;
+      const last = runs[runs.length - 1];
+      if (last && last.land === land) last.km += piece;
+      else runs.push({ land, km: piece });
+    }
+    acc += len;
+  }
+  // ferries become swims (or flights when long); water bits shorter than 5 km are just bridges / coastal roads on a coarse map: keep walking
+  const minSwim = Math.max(5, cfg.minSwimOnRouteKm ?? 5);
+  const merged = [];
+  for (const r of runs) {
+    const land = r.land || r.km < minSwim;
+    const last = merged[merged.length - 1];
+    if (last && last.land === land) last.km += r.km;
+    else merged.push({ land, km: r.km });
+  }
+  const total = acc || 1;
+  const km = { walk: 0, swim: 0, fly: 0 };
+  let d = 0;
+  const segments = merged.map((r, i) => {
+    const d0 = d;
+    d = i === merged.length - 1 ? 1 : d + r.km / total;
+    const mode = r.land ? 'walk' : r.km >= cfg.flyMinWaterKm ? 'fly' : 'swim';
+    km[mode] += (d - d0) * totalKm;
+    return { mode, d0, d1: d };
+  });
+  return { segments, km };
+}
+
+// ───────── routing services ─────────
+const timeout = (ms) => AbortSignal.timeout(ms);
+
+async function osrm(a, b, env) {
+  const base = (env.OSRM_URL || 'https://routing.openstreetmap.de/routed-foot').replace(/\/+$/, '');
+  const url = `${base}/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=simplified&geometries=polyline6&steps=false`;
+  const r = await fetch(url, { headers: { 'User-Agent': UA, Referer: 'https://vitrua.top/' }, signal: timeout(9000) });
+  if (!r.ok) throw new Error(`osrm ${r.status}`);
+  const d = await r.json();
+  const route = d.routes?.[0];
+  if (d.code !== 'Ok' || !route?.geometry) throw new Error(`osrm ${d.code}`);
+  return { pts: decodePolyline(route.geometry, 1e6), km: route.distance / 1000 };
+}
+
+async function valhalla(a, b, env) {
+  const base = (env.VALHALLA_URL || 'https://valhalla1.openstreetmap.de').replace(/\/+$/, '');
+  const body = { locations: [{ lat: a.lat, lon: a.lon }, { lat: b.lat, lon: b.lon }], costing: 'pedestrian', directions_type: 'none' };
+  const r = await fetch(`${base}/route`, {
+    method: 'POST',
+    headers: { 'User-Agent': UA, Referer: 'https://vitrua.top/', 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: timeout(9000),
+  });
+  if (!r.ok) throw new Error(`valhalla ${r.status}`);
+  const d = await r.json();
+  const leg = d.trip?.legs?.[0];
+  if (!leg?.shape) throw new Error('valhalla: no route');
+  return { pts: decodePolyline(leg.shape, 1e6), km: d.trip.summary?.length ?? leg.summary?.length };
+}
+
+async function ors(a, b, env) {
+  if (!env.ORS_API_KEY) throw new Error('ors: no key');
+  const url = `https://api.openrouteservice.org/v2/directions/foot-walking?start=${a.lon},${a.lat}&end=${b.lon},${b.lat}`;
+  const r = await fetch(url, { headers: { Authorization: env.ORS_API_KEY, 'User-Agent': UA }, signal: timeout(9000) });
+  if (!r.ok) throw new Error(`ors ${r.status}`);
+  const d = await r.json();
+  const f = d.features?.[0];
+  if (!f) throw new Error('ors: no route');
+  return { pts: f.geometry.coordinates.map(([lon, lat]) => [lat, lon]), km: f.properties.summary.distance / 1000 };
+}
+
+const SERVICES = { osrm, valhalla, ors };
+
+/**
+ * Find a street route from `a` to `b`. Returns null when the straight line should be used instead:
+ * the trip crosses the sea, no service answered, or the answer looks wrong (a huge detour).
+ * Result: { src, km, hours, path (polyline), trail (polyline), segs: [[mode, d0, d1]], kmBy }
+ */
+export async function streetRoute(a, b, cfg, env, log = console) {
+  const straight = routeBetween(a, b, cfg);
+  const crow = distanceKm(a, b);
+  // mostly across the sea: Kugo flies, no streets needed (a small bay on the way is fine: he walks around it)
+  if (isSeaTrip(straight)) return null;
+  if (crow < 0.5) return null;
+  const order = String(env.ROUTERS ?? 'osrm,valhalla,ors').split(',').map((s) => s.trim()).filter((s) => SERVICES[s]);
+  for (const name of order) {
+    try {
+      const { pts, km } = await SERVICES[name](a, b, env);
+      if (!pts || pts.length < 2 || !(km > 0)) throw new Error('empty');
+      if (km < crow * 0.8 || km > crow * cfg.maxRouteRatio) throw new Error(`detour ${(km / crow).toFixed(2)}x`);
+      // the service starts at the nearest street; start and end exactly at the city markers
+      const full = [[a.lat, a.lon], ...pts, [b.lat, b.lon]];
+      const path = simplifyTo(full, MAX_POINTS);
+      const { segments, km: kmBy } = pathSegments(path, km, cfg);
+      const hours = kmBy.walk / cfg.walkKmh + kmBy.swim / cfg.swimKmh + kmBy.fly / cfg.flyKmh;
+      return {
+        src: name,
+        km: Math.round(km * 10) / 10,
+        hours,
+        path: encodePolyline(path),
+        trail: encodePolyline(simplifyTo(path, TRAIL_POINTS)),
+        segs: segments.map((s) => [s.mode, Math.round(s.d0 * 1e5) / 1e5, Math.round(s.d1 * 1e5) / 1e5]),
+        kmBy,
+      };
+    } catch (e) {
+      log.warn?.(`route ${a.name} → ${b.name} via ${name} failed: ${e.message}`);
+    }
+  }
+  return null;
+}
+
+/** The leg's route as used everywhere else: { distanceKm, hours, segments, km, path?, src } */
+const parsed = new Map();
+export function legRoute(leg, from, to, cfg) {
+  if (leg.route) {
+    let r = parsed.get(leg.id);
+    if (!r || r.raw !== leg.route) {
+      const j = JSON.parse(leg.route);
+      const segments = j.segs.map(([mode, d0, d1]) => ({ mode, d0, d1 }));
+      const km = { walk: 0, swim: 0, fly: 0 };
+      for (const s of segments) km[s.mode] += (s.d1 - s.d0) * j.km;
+      r = { raw: leg.route, distanceKm: j.km, segments, km, hours: km.walk / cfg.walkKmh + km.swim / cfg.swimKmh + km.fly / cfg.flyKmh, path: j.path, src: j.src };
+      if (parsed.size > 50) parsed.clear();
+      parsed.set(leg.id, r);
+    }
+    return r;
+  }
+  return { ...routeBetween(from, to, cfg), path: null, src: 'straight' };
+}

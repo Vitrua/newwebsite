@@ -127,6 +127,9 @@ export function classifyRoute(a, b, cfg, coarse = false) {
 
 const routeCache = new Map();
 /** classifyRoute with a small per-isolate cache (routes between two cities never change). */
+/** Mostly over open sea: Kugo flies the straight line instead of following streets. */
+export const isSeaTrip = (r) => r.km.fly > 0.5 * r.distanceKm;
+
 export function routeBetween(a, b, cfg, coarse = false) {
   const key = `${a.id}>${b.id}>${coarse ? 1 : 0}>${cfg.flyMinWaterKm}>${cfg.walkKmh}>${cfg.swimKmh}>${cfg.flyKmh}`;
   let r = routeCache.get(key);
@@ -208,7 +211,8 @@ export function pickCandidates(here, cameFrom, visited, cfg) {
 
   // Sea crossing: if we're on the coast and no option crosses open water yet, swap the weakest option
   // for the best city across the sea.
-  const crosses = (p) => classifyRoute(here, p.city, cfg, true).km.fly > 0;
+  // (an option whose straight line only clips a bay doesn't count: Kugo walks around it on the streets)
+  const crosses = (p) => isSeaTrip(classifyRoute(here, p.city, cfg, true));
   // a good "across the sea" option lands near the far coast (not hundreds of km inland)
   const goodCrossing = (p) => {
     const r = classifyRoute(here, p.city, cfg, true);
