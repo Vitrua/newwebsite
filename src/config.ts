@@ -13,7 +13,7 @@ export const SITE = {
    * Example: 'https://kugo-api.your-name.workers.dev'
    * Leave empty to run the site in DEMO mode (a fake journey, nothing is saved).
    */
-  apiUrl: '',
+  apiUrl: 'https://kugo-api.vitruastudio.workers.dev',
 
   /** Cloudflare Turnstile SITE key (public). Leave empty until you set Turnstile up. */
   turnstileSiteKey: '0x4AAAAAAGZ61Pn15phZjsby',
@@ -31,35 +31,39 @@ export const SITE = {
   /**
    * Ways to support you. An entry with an empty url shows as "coming soon".
    * kind: 'tip' = one-off, 'member' = monthly (shows bigger in the Pond).
+   * hidden: true keeps an option ready in the code without showing it. Set it to false to show it.
    * Supporters are added to the Pond automatically through webhooks (see README).
    */
   support: [
     {
-      id: 'kofi-tip',
+      id: 'kofi',
       label: 'Breadcrumb',
       kind: 'tip',
       icon: '/img/pond/chick-1.webp',
-      url: '', // e.g. 'https://ko-fi.com/vitrua'
-      blurb: 'One-off, any amount.',
-      cta: 'Toss a breadcrumb',
+      url: 'https://ko-fi.com/vitrua',
+      blurb: 'Any amount, once or monthly. Monthly supporters become a big duck in the Pond! 🦆',
+      cta: 'Toss a breadcrumb on Ko-fi',
+      hidden: false,
     },
     {
       id: 'kofi-small',
       label: 'Small breadcrumb',
       kind: 'member',
       icon: '/img/pond/chick-6.webp',
-      url: '', // e.g. 'https://ko-fi.com/vitrua/tiers'
+      url: 'https://ko-fi.com/vitrua/tiers',
       blurb: '€3 / month on Ko-fi.',
       cta: 'Join on Ko-fi',
+      hidden: true,
     },
     {
       id: 'kofi-big',
       label: 'Big breadcrumb',
       kind: 'member',
       icon: '/img/pond/chick-4.webp',
-      url: '', // e.g. 'https://ko-fi.com/vitrua/tiers'
+      url: 'https://ko-fi.com/vitrua/tiers',
       blurb: '€5 / month on Ko-fi.',
       cta: 'Join on Ko-fi',
+      hidden: true,
     },
     {
       id: 'github',
@@ -69,6 +73,7 @@ export const SITE = {
       url: '', // e.g. 'https://github.com/sponsors/Vitrua'
       blurb: 'One-off or monthly. Monthly sponsors get the game downloads.',
       cta: 'Sponsor on GitHub',
+      hidden: true,
     },
   ],
 

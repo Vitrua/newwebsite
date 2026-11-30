@@ -7,7 +7,7 @@ import { SITE } from '../config';
     <div>
       <h2 class="crayon-h">🍞 Feed the <span class="scribble">duck</span></h2>
       <div class="support">
-        {SITE.support.map((s) => (
+        {SITE.support.filter((s) => !s.hidden).map((s) => (
           <div class="card crayon-box" style={s.kind === 'member' ? '--c:var(--title2)' : ''}>
             <h3><img src={s.icon} alt="" />{s.label}</h3>
             {s.blurb && <p style="margin:0;font-size:1.05rem">{s.blurb}</p>}
@@ -20,5 +20,5 @@ import { SITE } from '../config';
     </div>
     <img src="/img/hug.webp" alt="" width="300" height="198" />
   </div>
-  <Fragment slot="status"><span class="grow">🔒 Payments via Ko-fi &amp; GitHub</span></Fragment>
+  <Fragment slot="status"><span class="grow">🔒 Payments via Ko-fi</span></Fragment>
 </Window>

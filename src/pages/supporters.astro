@@ -17,7 +17,7 @@ import { SITE } from '../config';
 
   <Window id="join" title="join_the_pond.exe" icon="/img/start-icon.png">
     <div class="support">
-      {SITE.support.map((s) => (
+      {SITE.support.filter((s) => !s.hidden).map((s) => (
         <div class="card crayon-box" style={s.kind === 'member' ? '--c:var(--title2)' : ''}>
           <h3><img src={s.icon} alt="" />{s.label}</h3>
           {s.blurb && <p style="margin:0">{s.blurb}</p>}
