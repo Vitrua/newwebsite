@@ -12,5 +12,6 @@
   "devDependencies": {
     "all-the-cities": "^3.1.0",
     "wrangler": "^4.169.0"
-  }
+  },
+  "license": "UNLICENSED"
 }

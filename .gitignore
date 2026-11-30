@@ -4,4 +4,6 @@ dist/
 .wrangler/
 .dev.vars
 .env
+.env.*
 .DS_Store
+Claude outputs/
