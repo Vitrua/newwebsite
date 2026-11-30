@@ -26,7 +26,7 @@ export function config(env, traveler = {}) {
     supportBoostMinutesMember: n(env.SUPPORT_BOOST_MINUTES_MEMBER, 60),
     supportBoostWindowMin: n(env.SUPPORT_BOOST_WINDOW_MIN, 10),
     candidates: 5,
-    routeLockMin: n(env.ROUTE_LOCK_MIN, 20), // polls close this many minutes before arrival, to plan the street route
+    routeLockMin: n(env.ROUTE_LOCK_MIN, 3), // polls close this many minutes before arrival, to plan the street route
     maxRouteRatio: n(env.MAX_ROUTE_RATIO, 2.5), // a street route longer than 2.5× the straight line is ignored
   };
 }
@@ -197,6 +197,11 @@ export async function advanceTraveler(db, env, t, now = Date.now(), ctx = null) 
   const cfg = config(env, t);
   let leg = await ensureStarted(db, t, cfg, now);
   for (let i = 0; i < MAX_STEPS && leg && leg.arrive_at <= now; i++) {
+    // nobody planned the route in time (no visitor and the cron hadn't run yet): plan it now, if he only just arrived
+    if (i === 0 && !legPlan(leg) && now - leg.arrive_at < 15 * 60e3) {
+      await planNext(db, env, t, leg);
+      leg = (await db.prepare('SELECT * FROM legs WHERE id = ?').bind(leg.id).first()) ?? leg;
+    }
     const plan = legPlan(leg);
     const { cityId, by } = plan && CITIES.has(plan.to) ? { cityId: plan.to, by: plan.by } : await decideNext(db, leg, cfg);
     const from = CITIES.get(leg.to_id);

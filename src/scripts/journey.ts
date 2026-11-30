@@ -519,6 +519,16 @@ function tick() {
     renderPoll(t);
     setTimeout(() => load(), 4000); // fetch the winner
   }
+  // votes closed but the winner isn't known yet: ask again every 20 s until it is
+  if (pollLeft <= 0 && !t.poll.next && left > 0 && at - lastWinnerCheck > 20e3) {
+    lastWinnerCheck = at;
+    load();
+  }
+  // announce the next city once
+  if (t.poll.next && !announced.has(t.leg.id)) {
+    announced.add(t.leg.id);
+    say(t.id, `Next stop after ${escapeHtml(t.leg.to.name)}: <b>${escapeHtml(t.poll.next.name)}</b>!`, 9000);
+  }
   const togo = t.leg.waiting ? 0 : t.leg.distanceKm * (1 - w.d);
   $('st-togo').textContent = t.leg.waiting ? '-' : `${togo.toFixed(2)} km`;
   $('st-total').textContent = `${(t.stats.kmTravelledBefore + (t.leg.waiting ? 0 : t.leg.distanceKm * w.d)).toFixed(2)} km`;
@@ -534,7 +544,7 @@ function tick() {
   if (tray) tray.textContent = `${t.leg.waiting ? t.leg.from.name : t.leg.to.name}`;
   $('ticker').textContent = t.leg.waiting
     ? `★ ${t.name} leaves ${t.leg.from.name} in ${fmtDuration(left)} ★ Vote for his first destination! ★ ${t.poll.totalVotes} votes so far ★ Send a cheer to give him a speed boost ★ He is collecting facts from cities and towns all over the world ★`
-    : `★ ${t.name} is ${MODE_LABEL[w.mode] ?? 'travelling'} from ${t.leg.from.name} to ${t.leg.to.name} ★ ${togo.toFixed(1)} km to go ★ Arrives in ${fmtDuration(left)} ★ Vote where he goes after ${t.leg.to.name}! ★ Send a cheer = speed boost ★ He is collecting facts from cities and towns all over the world ★`;
+    : `★ ${t.name} is ${MODE_LABEL[w.mode] ?? 'travelling'} from ${t.leg.from.name} to ${t.leg.to.name} ★ ${togo.toFixed(1)} km to go ★ Arrives in ${fmtDuration(left)} ${t.poll.next ? `★ Votes are in! Next stop after ${t.leg.to.name}: ${t.poll.next.name} ★` : `★ Vote where he goes after ${t.leg.to.name}! ★`} Send a cheer = speed boost ★ He is collecting facts from cities and towns all over the world ★`;
   drawLive();
   if (left < -1500 && !reloading) {
     reloading = true;
@@ -543,6 +553,8 @@ function tick() {
 }
 let reloading = false;
 const pollClosedShown = new Set<number>();
+const announced = new Set<number>();
+let lastWinnerCheck = 0;
 
 // ───────── postcard facts ─────────
 const factCache = new Map<number, { text: string; source: string } | null>();
