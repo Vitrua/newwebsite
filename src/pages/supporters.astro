@@ -15,6 +15,24 @@ import { SITE } from '../config';
     <Fragment slot="status"><span class="grow" id="pond-status">…</span></Fragment>
   </Window>
 
+  <Window id="boards" title="hall_of_fame.exe - Countries cheering for Kugo" icon="/img/ui/megaphone.webp">
+    <div class="tabs" role="tablist" id="lb-tabs">
+      <button role="tab" aria-selected="true" data-p="week">This week</button>
+      <button role="tab" aria-selected="false" data-p="all">All time</button>
+    </div>
+    <div class="boards">
+      <section class="board crayon-box">
+        <h3><img class="h-ico" src="/img/ui/megaphone.webp" alt="" width="28" height="28" />Most cheers</h3>
+        <ol id="lb-cheers"><li class="ui">…</li></ol>
+      </section>
+      <section class="board crayon-box">
+        <h3><img class="h-ico" src="/img/ui/stamp.webp" alt="" width="28" height="28" />Most votes</h3>
+        <ol id="lb-votes"><li class="ui">…</li></ol>
+      </section>
+    </div>
+    <Fragment slot="status"><span class="grow" id="lb-status">Weeks start on Monday</span></Fragment>
+  </Window>
+
   <Window id="join" title="join_the_pond.exe" icon="/img/ui/bread.webp">
     <div class="support">
       {SITE.support.filter((s) => !s.hidden).map((s) => (
@@ -29,7 +47,7 @@ import { SITE } from '../config';
   </Window>
 
   <script>
-    import { DEMO, api, escapeHtml } from '../scripts/common';
+    import { DEMO, api, countryName, escapeHtml, flag } from '../scripts/common';
     interface S { name: string | null; kind: 'big' | 'small'; sticker: string; since: number }
     interface Page { total: number; big: number; offset: number; supporters: S[] }
     const PAGE = 300;
@@ -76,5 +94,40 @@ import { SITE } from '../config';
     }
     more.addEventListener('click', loadPage);
     loadPage();
+
+    // ───────── country leaderboards ─────────
+    interface Row { cc: string; n: number }
+    interface Boards { week: string; cheers: { week: Row[]; all: Row[] }; votes: { week: Row[]; all: Row[] } }
+    let boards: Boards | null = null;
+    let period: 'week' | 'all' = 'week';
+    const demoBoards: Boards = {
+      week: '',
+      cheers: { week: [{ cc: 'IT', n: 42 }, { cc: 'DE', n: 17 }, { cc: 'JP', n: 6 }], all: [{ cc: 'IT', n: 420 }, { cc: 'DE', n: 133 }, { cc: 'US', n: 90 }, { cc: 'JP', n: 41 }] },
+      votes: { week: [{ cc: 'IT', n: 30 }, { cc: 'FR', n: 9 }], all: [{ cc: 'IT', n: 310 }, { cc: 'FR', n: 77 }, { cc: 'ES', n: 52 }] },
+    };
+    const medal = ['gold', 'silver', 'bronze'];
+    function list(rows: Row[], what: string) {
+      if (!rows.length) return `<li class="empty">No ${what} yet${period === 'week' ? ' this week' : ''}. Be the first!</li>`;
+      const max = rows[0].n || 1;
+      return rows
+        .map((r, i) => `<li class="${medal[i] ?? ''}"><span class="who">${flag(r.cc)} ${escapeHtml(countryName(r.cc))}</span><span class="bar"><i style="width:${Math.max(4, (r.n / max) * 100)}%"></i></span><b>${r.n}</b></li>`)
+        .join('');
+    }
+    function renderBoards() {
+      if (!boards) return;
+      document.getElementById('lb-cheers')!.innerHTML = list(boards.cheers[period], 'cheers');
+      document.getElementById('lb-votes')!.innerHTML = list(boards.votes[period], 'votes');
+      document.querySelectorAll<HTMLButtonElement>('#lb-tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.p === period)));
+      document.getElementById('lb-status')!.textContent = period === 'week' && boards.week ? `Week of ${new Date(boards.week).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} · weeks start on Monday` : 'Since the very first waddle';
+    }
+    document.getElementById('lb-tabs')!.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-p]');
+      if (b) { period = b.dataset.p as 'week' | 'all'; renderBoards(); }
+    });
+    (async () => {
+      try { boards = DEMO ? demoBoards : await api<Boards>('/api/leaderboard'); }
+      catch { document.getElementById('lb-cheers')!.innerHTML = document.getElementById('lb-votes')!.innerHTML = '<li class="empty">The scoreboard is napping. Try again later.</li>'; return; }
+      renderBoards();
+    })();
   </script>
 </Base>

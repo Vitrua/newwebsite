@@ -3,6 +3,7 @@
 import { boost, config } from './journey.js';
 import { censor } from './profanity.js';
 import { travelerById, TRAVELERS } from './travelers.js';
+import { count } from './stats.js';
 import { callerId, clean, json, verifyTurnstile } from './util.js';
 
 const LINKS = /(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|io|xyz|top|ru|info|biz|link|click|shop|site|online|app)\b)/i;
@@ -54,6 +55,7 @@ export async function postCheer(req, env) {
     .bind(traveler, name, message, now, moderated ? 'pending' : 'visible', author)
     .first();
   if (!moderated) await cheerBoost(env, row);
+  await count(env.DB, 'cheer', req);
   cheersCache.at = 0;
   return json({ ok: true, pending: moderated, cheer: out(row) }, 200, req, env);
 }

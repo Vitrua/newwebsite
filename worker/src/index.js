@@ -6,6 +6,7 @@
 //   GET  /api/cheers                latest cheers
 //   POST /api/cheers                { name?, message, traveler?, turnstileToken? }  → speed boost
 //   GET  /api/supporters            supporters pond (chick / turtle stickers, big = member)
+//   GET  /api/leaderboard           countries that cheered / voted the most (this week + all time)
 //   POST /api/hit                   visitor counter
 // Webhooks (payment providers)
 //   POST /api/webhooks/kofi         Ko-fi (verification token)
@@ -22,6 +23,7 @@ import { CITIES, searchCities } from './geo.js';
 import { activeLeg, advanceAll, advanceTraveler, config, planNext, pollClosesAt, redrawRoutes } from './journey.js';
 import { clearHistoryCache, cityOut, travelerState } from './state.js';
 import { adminAddSupporter, adminEditSupporter, adminListSupporters, githubWebhook, kofiWebhook, listSupporters, polarWebhook } from './supporters.js';
+import { count, leaderboard } from './stats.js';
 import { TRAVELERS, travelerById } from './travelers.js';
 import { callerId, corsHeaders, isAdmin, json, verifyTurnstile } from './util.js';
 
@@ -56,7 +58,10 @@ async function handle(req, env, ctx) {
     if (!(await verifyTurnstile(body.turnstileToken, req, env))) return json({ error: 'Bot check failed, please try again.' }, 403, req, env);
     const voter = await callerId(req, env, `vote|${legId}`);
     const r = await env.DB.prepare('INSERT OR IGNORE INTO votes (leg_id, voter, city_id, created_at) VALUES (?, ?, ?, ?)').bind(legId, voter, cityId, Date.now()).run();
-    if (r.meta.changes) await env.DB.prepare('UPDATE options SET votes = votes + 1 WHERE leg_id = ? AND city_id = ?').bind(legId, cityId).run();
+    if (r.meta.changes) {
+      await env.DB.prepare('UPDATE options SET votes = votes + 1 WHERE leg_id = ? AND city_id = ?').bind(legId, cityId).run();
+      await count(env.DB, 'vote', req);
+    }
     const traveler = await travelerState(req, env, t, leg);
     if (!r.meta.changes) return json({ error: 'You already voted this round.', traveler }, 409, req, env);
     return json({ ok: true, traveler }, 200, req, env);
@@ -65,6 +70,7 @@ async function handle(req, env, ctx) {
   if (path === '/api/cheers' && m === 'GET') return listCheers(req, env);
   if (path === '/api/cheers' && m === 'POST') return postCheer(req, env);
   if (path === '/api/supporters' && m === 'GET') return listSupporters(req, env);
+  if (path === '/api/leaderboard' && m === 'GET') return leaderboard(req, env);
 
   if (path === '/api/hit' && m === 'POST') {
     const row = await env.DB.prepare("INSERT INTO counters (name, value) VALUES ('visits', 1) ON CONFLICT(name) DO UPDATE SET value = value + 1 RETURNING value").first();
