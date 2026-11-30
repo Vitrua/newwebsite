@@ -33,7 +33,7 @@ import Window from '../components/Window.astro';
         <h3>Supporters</h3>
         <form class="row" id="a-add">
           <input class="field" id="a-sname" placeholder="Name" style="max-width:260px" required />
-          <label class="ui"><input type="number" class="field" id="a-months" min="0" max="120" value="0" style="width:80px" /> months as member (0 = one-off)</label>
+          <label class="ui"><input type="number" class="field" id="a-months" min="0" max="999" value="0" style="width:80px" /> months as member (0 = one-off, 999 = forever)</label>
           <label class="ui"><input type="checkbox" id="a-thank" checked /> thank + boost</label>
           <button class="btn duck" type="submit">Add to the pond</button>
         </form>
@@ -78,9 +78,12 @@ import Window from '../components/Window.astro';
         const [c, s] = await Promise.all([call('/api/admin/cheers'), call('/api/admin/supporters')]);
         $('a-comments').innerHTML = c.cheers.map((x: any) => `<tr><td>${x.id}</td><td><b>${escapeHtml(x.name)}</b>: ${escapeHtml(x.message)}<br><small>${date(x.createdAt)}</small></td><td>${x.status}</td>
           <td>${x.status !== 'visible' ? `<button class="btn" data-comment="${x.id}" data-status="visible">Show</button>` : ''}${x.status !== 'hidden' ? `<button class="btn" data-comment="${x.id}" data-status="hidden">Hide</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="4">No cheers yet.</td></tr>';
-        $('a-supporters').innerHTML = s.supporters.map((x: any) => `<tr><td>${escapeHtml(x.name || '(no name)')}${x.hidden ? ' <i>(hidden)</i>' : ''}</td><td>${x.source}</td><td>${date(x.member_until)}</td><td>${x.show_name ? 'yes' : 'no'}</td>
+        $('a-supporters').innerHTML = s.supporters.map((x: any) => `<tr><td>${escapeHtml(x.name || '(no name)')}${x.hidden ? ' <i>(hidden)</i>' : ''}</td><td>${x.source}</td><td>${x.member_until >= 8e15 ? 'forever' : x.member_until > Date.now() ? date(x.member_until) : '—'}</td><td>${x.show_name ? 'yes' : 'no'}</td>
           <td><button class="btn" data-sup="${x.id}" data-field="showName" data-val="${x.show_name ? 0 : 1}">${x.show_name ? 'Hide name' : 'Show name'}</button>
-          <button class="btn" data-sup="${x.id}" data-field="hidden" data-val="${x.hidden ? 0 : 1}">${x.hidden ? 'Unhide' : 'Hide'}</button></td></tr>`).join('') || '<tr><td colspan="5">No supporters yet.</td></tr>';
+          <button class="btn" data-sup="${x.id}" data-field="hidden" data-val="${x.hidden ? 0 : 1}">${x.hidden ? 'Unhide' : 'Hide'}</button>
+          <button class="btn" data-big="${x.id}" data-val="${x.member_until > Date.now() ? 0 : 1}">${x.member_until > Date.now() ? 'Make small' : 'Make big'}</button>
+          <button class="btn" data-rename="${x.id}" data-name="${escapeHtml(x.name || '')}">Rename</button>
+          <button class="btn" data-del="${x.id}" data-name="${escapeHtml(x.name || '(no name)')}">Delete</button></td></tr>`).join('') || '<tr><td colspan="5">No supporters yet.</td></tr>';
         msg('');
       } catch (e: any) {
         if (e.status === 401) { sessionStorage.removeItem('kugo-admin'); token = ''; ($('a-login') as HTMLElement).hidden = false; ($('a-panel') as HTMLElement).hidden = true; }
@@ -110,6 +113,16 @@ import Window from '../components/Window.astro';
       if (cm) return act(() => call(`/api/admin/cheers/${cm.dataset.comment}`, { status: cm.dataset.status }), 'Cheers updated.');
       const sp = el.closest<HTMLElement>('[data-sup]');
       if (sp) return act(() => call(`/api/admin/supporters/${sp.dataset.sup}`, { [sp.dataset.field!]: sp.dataset.val === '1' }), 'Supporter updated.');
+      const big = el.closest<HTMLElement>('[data-big]');
+      if (big) return act(() => call(`/api/admin/supporters/${big.dataset.big}`, { memberUntil: big.dataset.val === '1' ? 8.64e15 : 0 }), 'Supporter updated.');
+      const rn = el.closest<HTMLElement>('[data-rename]');
+      if (rn) {
+        const name = prompt('New name:', rn.dataset.name || '');
+        if (name !== null && name.trim()) act(() => call(`/api/admin/supporters/${rn.dataset.rename}`, { name: name.trim() }), 'Renamed.');
+        return;
+      }
+      const del = el.closest<HTMLElement>('[data-del]');
+      if (del && confirm(`Remove ${del.dataset.name} from the pond? This can't be undone.`)) return act(() => call(`/api/admin/supporters/${del.dataset.del}`, { delete: true }), 'Removed from the pond.');
     });
     let t: number | undefined;
     $('a-search').addEventListener('input', (e) => {

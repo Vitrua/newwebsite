@@ -38,7 +38,26 @@ function interp(a: { lat: number; lon: number }, b: { lat: number; lon: number }
   const x = A * Math.cos(φ1) * Math.cos(λ1) + B * Math.cos(φ2) * Math.cos(λ2);
   const y = A * Math.cos(φ1) * Math.sin(λ1) + B * Math.cos(φ2) * Math.sin(λ2);
   const z = A * Math.sin(φ1) + B * Math.sin(φ2);
-  return [deg(Math.atan2(z, Math.hypot(x, y))), deg(Math.atan2(y, x))];
+  let lon = deg(Math.atan2(y, x));
+  // keep longitudes continuous with the start point, so routes across the 180° line don't streak across the map
+  while (lon - a.lon > 180) lon -= 360;
+  while (lon - a.lon < -180) lon += 360;
+  return [deg(Math.atan2(z, Math.hypot(x, y))), lon];
+}
+/** Same city, with its longitude shifted by ±360° to be next to `refLon` (for drawing only). */
+const near = <T extends { lon: number }>(c: T, refLon: number): T => {
+  let lon = c.lon;
+  while (lon - refLon > 180) lon -= 360;
+  while (lon - refLon < -180) lon += 360;
+  return lon === c.lon ? c : { ...c, lon };
+};
+/** The leg's cities, shifted so the whole journey is drawn as one continuous line. */
+function drawLeg(t: Traveler) {
+  const stops: City[] = [];
+  for (const st of t.stops) stops.push(stops.length ? near(st.city, stops[stops.length - 1].lon) : st.city);
+  const from = stops.length ? near(t.leg.from, stops[stops.length - 1].lon) : t.leg.from;
+  const to = near(t.leg.to, from.lon);
+  return { stops, from, to, options: t.poll.options.map((o) => ({ ...o, city: near(o.city, to.lon) })) };
 }
 const arc = (a: City, b: City, t0 = 0, t1 = 1, n = 20) => Array.from({ length: n + 1 }, (_, i) => interp(a, b, t0 + ((t1 - t0) * i) / n));
 
@@ -122,7 +141,8 @@ function where(t: Traveler, at = now()) {
     const k = (at - rp.start) / rp.dur;
     d = rp.from + (d - rp.from) * (1 - (1 - k) ** 3); // ease-out: the traveler visibly speeds up
   }
-  return { d, mode: seg.mode as Anim, pos: interp(leg.from, leg.to, d), f };
+  const dl = drawLeg(t);
+  return { d, mode: seg.mode as Anim, pos: interp(dl.from, dl.to, d), f };
 }
 
 async function load() {
@@ -301,11 +321,12 @@ function drawStatic() {
   const s = state!;
   for (const t of s.travelers) {
     const l = layersFor(t);
+    const dl = drawLeg(t);
     const past: [number, number][] = [];
-    for (let i = 1; i < t.stops.length; i++) past.push(...arc(t.stops[i - 1].city, t.stops[i].city, 0, 1, 12));
+    for (let i = 1; i < dl.stops.length; i++) past.push(...arc(dl.stops[i - 1], dl.stops[i], 0, 1, 12));
     l.past.setLatLngs(past);
     l.stops.clearLayers();
-    for (const st of [...t.stops.map((x) => x.city), ...(t.leg.waiting ? [] : [t.leg.from])]) {
+    for (const st of [...dl.stops, ...(t.leg.waiting ? [] : [dl.from])]) {
       L.marker([st.lat, st.lon], { icon: L.divIcon({ className: '', html: '<div class="dot-marker"></div>', iconSize: [14, 14], iconAnchor: [7, 7] }) })
         .bindTooltip(`${flag(st.cc)} ${escapeHtml(st.name)}`, { direction: 'top' })
         .addTo(l.stops);
@@ -313,13 +334,14 @@ function drawStatic() {
   }
   // destination + candidates for the selected traveler
   const t = sel()!;
+  const dl = drawLeg(t);
   destMarker?.remove();
-  destMarker = L.marker([t.leg.to.lat, t.leg.to.lon], {
+  destMarker = L.marker([dl.to.lat, dl.to.lon], {
     icon: L.divIcon({ className: '', html: `<div class="dot-marker dest"></div><span class="stamp-marker">${escapeHtml(t.leg.to.name)}</span>`, iconSize: [16, 16], iconAnchor: [8, 8] }),
   }).addTo(map);
   candLayer.clearLayers();
-  for (const o of t.poll.options) {
-    L.polyline(arc(t.leg.to, o.city, 0, 1, 10), { color: o.crossing ? '#1084d0' : '#000080', weight: 2, opacity: 0.55, dashArray: '4 8' }).addTo(candLayer);
+  for (const o of dl.options) {
+    L.polyline(arc(dl.to, o.city, 0, 1, 10), { color: o.crossing ? '#1084d0' : '#000080', weight: 2, opacity: 0.55, dashArray: '4 8' }).addTo(candLayer);
     L.marker([o.city.lat, o.city.lon], { icon: L.divIcon({ className: '', html: '<div class="dot-marker cand"></div>', iconSize: [12, 12], iconAnchor: [6, 6] }) })
       .bindTooltip(`Option: ${escapeHtml(o.city.name)}${o.crossing ? ' ✈️' : ''}`, { direction: 'top' })
       .addTo(candLayer);
@@ -334,7 +356,8 @@ function drawStatic() {
 function fitOptions() {
   const t = sel();
   if (!t) return;
-  const pts = [[t.leg.from.lat, t.leg.from.lon], [t.leg.to.lat, t.leg.to.lon], ...t.poll.options.map((o) => [o.city.lat, o.city.lon])] as [number, number][];
+  const dl = drawLeg(t);
+  const pts = [[dl.from.lat, dl.from.lon], [dl.to.lat, dl.to.lon], ...dl.options.map((o) => [o.city.lat, o.city.lon])] as [number, number][];
   map.fitBounds(L.latLngBounds(pts).pad(0.15), { maxZoom: 10 });
 }
 
@@ -342,10 +365,11 @@ function drawLive() {
   for (const t of state!.travelers) {
     const l = layersFor(t);
     const w = where(t);
-    l.done.setLatLngs(t.leg.waiting ? [] : arc(t.leg.from, t.leg.to, 0, w.d, 16));
-    l.todo.setLatLngs(t.leg.waiting ? [] : arc(t.leg.from, t.leg.to, w.d, 1, 16));
+    const dl = drawLeg(t);
+    l.done.setLatLngs(t.leg.waiting ? [] : arc(dl.from, dl.to, 0, w.d, 16));
+    l.todo.setLatLngs(t.leg.waiting ? [] : arc(dl.from, dl.to, w.d, 1, 16));
     l.marker.setLatLng(w.pos);
-    markerEl(t.id)?.classList.toggle('flip', !t.leg.waiting && t.leg.to.lon < w.pos[1] - 1e-6);
+    markerEl(t.id)?.classList.toggle('flip', !t.leg.waiting && dl.to.lon < w.pos[1] - 1e-6);
     markerEl(t.id)?.classList.toggle('turbo', Boolean(turbo(t)));
     updateAnim(t, w.mode);
     if (follow && t.id === selected) map.panTo(w.pos, { animate: false });
@@ -544,7 +568,8 @@ function boot() {
     setFollow(false);
     const pts: [number, number][] = [];
     for (const t of state.travelers) {
-      pts.push(...t.stops.map((s) => [s.city.lat, s.city.lon] as [number, number]), [t.leg.to.lat, t.leg.to.lon]);
+      const dl = drawLeg(t);
+      pts.push(...dl.stops.map((c) => [c.lat, c.lon] as [number, number]), [dl.to.lat, dl.to.lon]);
     }
     map.fitBounds(L.latLngBounds(pts).pad(0.2), { maxZoom: 10 });
   });

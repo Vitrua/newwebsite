@@ -179,8 +179,8 @@ export async function adminAddSupporter(req, env) {
   const name = clean(b.name, 40);
   if (!name) return json({ error: 'Name required' }, 400, req, env);
   const now = Date.now();
-  const months = Math.max(0, Math.min(120, Number(b.months) || 0));
-  const sup = { source: 'manual', externalId: `${now}-${Math.random().toString(36).slice(2, 8)}`, name, showName: b.showName !== false, at: now, memberUntil: months ? now + months * 31 * DAY : 0 };
+  const months = Math.max(0, Math.min(999, Number(b.months) || 0));
+  const sup = { source: 'manual', externalId: `${now}-${Math.random().toString(36).slice(2, 8)}`, name, showName: b.showName !== false, at: now, memberUntil: months >= 999 ? FOREVER : months ? now + months * 31 * DAY : 0 };
   await upsert(env.DB, sup);
   if (b.thank !== false) await thankSupporter(env.DB, env, { name: publicName(sup), member: months > 0 });
   return json({ ok: true }, 200, req, env);
@@ -190,6 +190,11 @@ export async function adminEditSupporter(req, env, id) {
   const b = await req.json().catch(() => ({}));
   const s = await env.DB.prepare('SELECT * FROM supporters WHERE id = ?').bind(id).first();
   if (!s) return json({ error: 'Not found' }, 404, req, env);
+  if (b.delete === true) {
+    await env.DB.prepare('DELETE FROM supporters WHERE id = ?').bind(id).run();
+    await bumpPond(env.DB);
+    return json({ ok: true }, 200, req, env);
+  }
   await env.DB.prepare('UPDATE supporters SET name = ?, show_name = ?, hidden = ?, member_until = ? WHERE id = ?')
     .bind(
       b.name !== undefined ? clean(b.name, 40) || null : s.name,

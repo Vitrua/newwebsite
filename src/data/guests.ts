@@ -10,8 +10,8 @@ export interface Guest {
 
 export const GUESTS: Guest[] = [
   {
-    name: 'Vitrua',
-    role: 'Host & chief duck wrangler',
+    name: 'Jack',
+    role: 'Ready player 1',
     image: '/img/guest-vitrua.webp',
     link: 'https://www.youtube.com/@Vitrua',
     linkLabel: 'YouTube',
