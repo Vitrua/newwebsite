@@ -17,6 +17,7 @@ interface Traveler {
   leg: { id: number; from: City; to: City; departAt: number; arriveAt: number; boostMs: number; distanceKm: number; chosenBy: string; waiting: boolean; segments: Segment[]; path?: string | null };
   poll: { closesAt: number; closed?: boolean; next?: City | null; options: Option[]; totalVotes: number; myVote: number | null };
   stops: { city: City; arrivedAt: number; chosenBy?: string; trail?: string }[];
+  histKey?: string;
   stats: { kmTravelledBefore: number; citiesVisited: number };
   boosts: Boost[];
 }
@@ -81,12 +82,12 @@ function decode(str: string): Pt[] {
   return pts;
 }
 interface Path { pts: Pt[]; cum: number[] }
-const pathCache = new Map<string, Path>();
+const pathCache = new Map<string, { ref: number; p: Path }>();
 /** Decoded path with longitudes unwrapped next to `refLon` and cumulative lengths (for "x% along"). */
 function pathOf(enc: string | null | undefined, refLon: number): Path | null {
   if (!enc) return null;
-  const key = `${refLon.toFixed(3)}|${enc}`;
-  let p = pathCache.get(key);
+  const hit = pathCache.get(enc);
+  let p = hit && Math.abs(hit.ref - refLon) < 1e-9 ? hit.p : undefined;
   if (!p) {
     const pts = decode(enc);
     if (pts.length < 2) return null;
@@ -102,8 +103,8 @@ function pathOf(enc: string | null | undefined, refLon: number): Path | null {
       cum.push(cum[i - 1] + Math.hypot(dx, dy));
     }
     p = { pts, cum };
-    if (pathCache.size > 60) pathCache.clear();
-    pathCache.set(key, p);
+    if (pathCache.size > 300) pathCache.clear();
+    pathCache.set(enc, { ref: refLon, p });
   }
   return p;
 }
@@ -227,7 +228,11 @@ function where(t: Traveler, at = now()) {
 async function load() {
   try {
     const prev = state;
-    const s = DEMO ? demoState() : await api<State>('/api/state');
+    // tell the server which version of the trip-so-far we already have, so it isn't sent again every minute
+    const known = prev?.travelers.filter((t) => t.histKey).map((t) => `${t.id}~${t.histKey}`).join(',');
+    let s = DEMO ? demoState() : await api<State>(`/api/state${known ? `?h=${encodeURIComponent(known)}` : ''}`);
+    if (!DEMO && s.travelers.some((t) => t.stops === null && !prev?.travelers.find((x) => x.id === t.id)?.stops)) s = await api<State>('/api/state');
+    for (const t of s.travelers) if (t.stops === null) t.stops = prev!.travelers.find((x) => x.id === t.id)!.stops;
     skew = DEMO ? 0 : s.now - Date.now();
     for (const t of s.travelers) {
       const fresh = t.boosts.filter((b) => !seenBoosts.has(b.id));

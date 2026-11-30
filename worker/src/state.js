@@ -24,6 +24,16 @@ function timedSegments(route, cfg) {
   });
 }
 
+function knownHist(req, travelerId) {
+  const h = new URL(req.url).searchParams.get('h');
+  if (!h) return null;
+  for (const part of h.split(',')) {
+    const [id, key] = part.split('~');
+    if (id === travelerId) return key;
+  }
+  return null;
+}
+
 export async function travelerState(req, env, t, leg, { admin = false } = {}) {
   const db = env.DB;
   const cfg = config(env, t);
@@ -74,7 +84,11 @@ export async function travelerState(req, env, t, leg, { admin = false } = {}) {
       if (list.length === 0) list.push({ city: cityOut(CITIES.get(h.from_id)), arrivedAt: h.depart_at });
       if (h.from_id !== h.to_id) list.push({ city: cityOut(CITIES.get(h.to_id)), arrivedAt: h.arrive_at, chosenBy: h.chosen_by, ...(h.trail ? { trail: h.trail } : {}) });
     }
-    past = { stops: list, km: totals.km, at: Date.now() };
+    // a short fingerprint of the trip so far: browsers that already have it don't download it again
+    const txt = JSON.stringify(list);
+    let h = 5381;
+    for (let i = 0; i < txt.length; i++) h = ((h * 33) ^ txt.charCodeAt(i)) >>> 0;
+    past = { stops: list, km: totals.km, at: Date.now(), key: `${leg.id}.${h.toString(36)}` };
     if (historyCache.size > 20) historyCache.clear();
     historyCache.set(histKey, past);
   }
@@ -107,7 +121,9 @@ export async function travelerState(req, env, t, leg, { admin = false } = {}) {
     // recent boosts: the site spreads each one over `windowMs` so the traveler visibly speeds up
     boosts: boosts.results.map((b) => ({ id: b.id, legId: b.leg_id, kind: b.kind, name: b.name, ms: b.ms, windowMs: b.window_ms, at: b.created_at })),
     poll: { closesAt, closed: now >= closesAt, next: closedNext, options, totalVotes: options.reduce((a, o) => a + o.votes, 0), myVote: mine ? mine.city_id : null },
-    stops,
+    // null = unchanged since the version the browser said it has (?h=traveler~key)
+    stops: knownHist(req, t.id) === past.key ? null : stops,
+    histKey: past.key,
     stats: { kmTravelledBefore: Math.round(past.km * 10) / 10, citiesVisited: stops.length || 1 },
   };
   if (admin) out.admin = { override: cityOut(CITIES.get(leg.override_city_id)), plan: plan ? { to: cityOut(CITIES.get(plan.to)), by: plan.by, src: plan.route?.src ?? 'straight', km: plan.route?.km ?? null } : null, routeSrc: route?.src ?? null };

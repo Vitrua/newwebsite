@@ -128,14 +128,20 @@ export async function planNext(db, env, t, leg, { force = false } = {}) {
  * The current trip gets its full street path but keeps its arrival time. At most `limit` trips per call,
  * one per second, to be gentle with the free routing servers.
  */
-export async function redrawRoutes(db, env, t, { limit = 8 } = {}) {
+export async function redrawRoutes(db, env, t, { limit = 8, all = false, after = 0 } = {}) {
   const cfg = config(env, t);
+  // all = redraw every trip again (e.g. after making routes sharper), `after` = continue from this seq
   const { results } = await db
-    .prepare("SELECT * FROM legs WHERE traveler = ? AND from_id != to_id AND ((status = 'done' AND trail IS NULL) OR (status = 'active' AND route IS NULL AND trail IS NULL)) ORDER BY seq")
-    .bind(t.id)
+    .prepare(
+      all
+        ? "SELECT * FROM legs WHERE traveler = ? AND from_id != to_id AND seq > ? AND (trail IS NULL OR trail != '') ORDER BY seq"
+        : "SELECT * FROM legs WHERE traveler = ? AND from_id != to_id AND seq > ? AND ((status = 'done' AND trail IS NULL) OR (status = 'active' AND route IS NULL AND trail IS NULL)) ORDER BY seq",
+    )
+    .bind(t.id, all ? after : 0)
     .all();
-  const out = { redrawn: 0, sea: 0, failed: 0, remaining: Math.max(0, results.length - limit) };
-  for (const [i, leg] of results.slice(0, limit).entries()) {
+  const batch = results.slice(0, limit);
+  const out = { redrawn: 0, sea: 0, failed: 0, remaining: Math.max(0, results.length - limit), next: batch.length ? batch[batch.length - 1].seq : after };
+  for (const [i, leg] of batch.entries()) {
     const from = CITIES.get(leg.from_id), to = CITIES.get(leg.to_id);
     if (!from || !to) continue;
     if (isSeaTrip(routeBetween(from, to, cfg))) {

@@ -26,7 +26,7 @@ import Window from '../components/Window.astro';
         </div>
         <div class="results" id="a-results"></div>
         <div class="row"><button class="btn pink" id="a-arrive" type="button">Make the traveler arrive NOW</button><span>Teleports to the destination and closes this poll.</span></div>
-        <div class="row"><button class="btn" id="a-redraw" type="button">Redraw routes</button><span>Street routes for trips drawn as straight lines. Times and distances of past trips don't change.</span></div>
+        <div class="row"><button class="btn" id="a-redraw" type="button">Redraw routes</button><button class="btn" id="a-redraw-all" type="button">Redraw all</button><span>Street routes for trips drawn as straight lines ("Redraw all": every trip again, e.g. to make old ones sharper). Times and distances of past trips don't change.</span></div>
 
         <h3>Cheers</h3>
         <table><thead><tr><th>#</th><th>Name / message</th><th>Status</th><th></th></tr></thead><tbody id="a-comments"></tbody></table>
@@ -102,18 +102,26 @@ import Window from '../components/Window.astro';
     $('a-logout').addEventListener('click', () => { sessionStorage.removeItem('kugo-admin'); location.reload(); });
     $('a-traveler').addEventListener('change', () => state && show(state));
     $('a-clear').addEventListener('click', () => act(() => call('/api/admin/override', { traveler: traveler(), cityId: null }), 'Override cleared.'));
-    $('a-redraw').addEventListener('click', async () => {
-      msg('Asking the routing service… (about 1 second per trip)');
+    async function redraw(all: boolean) {
+      const sum = { redrawn: 0, sea: 0, failed: 0 };
+      let after = 0, r: any;
       try {
-        const r = await call('/api/admin/redraw', { traveler: traveler() });
+        do {
+          msg(`Asking the routing service… (about 1 second per trip)${sum.redrawn ? `, ${sum.redrawn} redrawn so far` : ''}`);
+          r = await call('/api/admin/redraw', { traveler: traveler(), all, after });
+          sum.redrawn += r.redrawn; sum.sea += r.sea; sum.failed += r.failed;
+          after = r.next;
+        } while (all && r.remaining > 0);
         show(r.state);
-        const parts = [`${r.redrawn} redrawn`];
-        if (r.sea) parts.push(`${r.sea} over the sea (kept straight)`);
-        if (r.failed) parts.push(`${r.failed} failed (service busy? try again later)`);
-        if (r.remaining) parts.push(`${r.remaining} more: press again`);
-        msg(r.redrawn + r.sea + r.failed ? `Done: ${parts.join(', ')}.` : 'Nothing to redraw: every trip already has its route.');
+        const parts = [`${sum.redrawn} redrawn`];
+        if (sum.sea) parts.push(`${sum.sea} over the sea (kept straight)`);
+        if (sum.failed) parts.push(`${sum.failed} failed (service busy? try again later)`);
+        if (!all && r.remaining) parts.push(`${r.remaining} more: press again`);
+        msg(sum.redrawn + sum.sea + sum.failed ? `Done: ${parts.join(', ')}.` : 'Nothing to redraw: every trip already has its route.');
       } catch (e: any) { msg(e.message, true); }
-    });
+    }
+    $('a-redraw').addEventListener('click', () => redraw(false));
+    $('a-redraw-all').addEventListener('click', () => { if (confirm('Ask for the street route of every trip again? About 1 second per trip.')) redraw(true); });
     $('a-arrive').addEventListener('click', () => { if (confirm('Make the traveler arrive right now? This closes the current poll.')) act(() => call('/api/admin/arrive-now', { traveler: traveler() }), 'Arrived. A new poll is open.'); });
     $('a-add').addEventListener('submit', (e) => {
       e.preventDefault();

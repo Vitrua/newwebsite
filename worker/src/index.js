@@ -98,7 +98,7 @@ async function handle(req, env, ctx) {
       return json(await fullState(req, env, { admin: true }), 200, req, env);
     }
     if (path === '/api/admin/redraw' && m === 'POST') {
-      const result = await redrawRoutes(env.DB, env, t);
+      const result = await redrawRoutes(env.DB, env, t, { all: body.all === true, after: Number(body.after) || 0 });
       clearHistoryCache();
       return json({ ...result, state: await fullState(req, env, { admin: true }) }, 200, req, env);
     }

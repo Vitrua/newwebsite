@@ -6,8 +6,13 @@ import { distanceKm, isSeaTrip, routeBetween } from './geo.js';
 import { isLand } from './land.js';
 
 const UA = 'Vitrua.top Kugo journey (https://vitrua.top)';
-const MAX_POINTS = 400; // stored path
-const TRAIL_POINTS = 30; // tiny version for the "trip so far" line
+// Stored path: keep street-level detail (bends of ~5 m), at most 2,500 points (~10–15 KB).
+const PATH_TOL_DEG = 0.00005;
+const MAX_POINTS = 2500;
+// Drawing of finished trips: a lighter version (bends of ~25 m), at most 250 points.
+const TRAIL_TOL_DEG = 0.00025;
+const TRAIL_POINTS = 250;
+const THIN_ABOVE = 6000;
 
 // ───────── polyline (Google format) ─────────
 export function encodePolyline(pts, factor = 1e5) {
@@ -102,10 +107,12 @@ function dp(pts, tol) {
   return pts.filter((_, i) => keep[i]);
 }
 
-/** Simplify until at most `max` points remain. */
-export function simplifyTo(pts, max) {
-  let out = pts.length > 4 * max ? thin(pts, pathKm(pts) / (4 * max)) : pts;
-  for (let tol = 0.00015; out.length > max; tol *= 1.8) out = dp(out, tol);
+/** Simplify with tolerance `tol` (degrees); loosen it until at most `max` points remain. */
+export function simplifyTo(pts, max, tol = 0.00015) {
+  // very long raw paths are thinned first (linear and cheap), so the CPU stays inside the free plan's budget
+  let out = pts.length > THIN_ABOVE ? thin(pts, pathKm(pts) / THIN_ABOVE) : pts;
+  out = dp(out, tol);
+  while (out.length > max) out = dp(out, (tol *= 1.6));
   return out;
 }
 
@@ -154,7 +161,9 @@ const timeout = (ms) => AbortSignal.timeout(ms);
 
 async function osrm(a, b, env) {
   const base = (env.OSRM_URL || 'https://routing.openstreetmap.de/routed-foot').replace(/\/+$/, '');
-  const url = `${base}/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=simplified&geometries=polyline6&steps=false`;
+  // full street detail for normal hops; very long trips get OSRM's lighter overview (keeps the CPU small)
+  const overview = distanceKm(a, b) <= 150 ? 'full' : 'simplified';
+  const url = `${base}/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=${overview}&geometries=polyline6&steps=false`;
   const r = await fetch(url, { headers: { 'User-Agent': UA, Referer: 'https://vitrua.top/' }, signal: timeout(9000) });
   if (!r.ok) throw new Error(`osrm ${r.status}`);
   const d = await r.json();
@@ -211,7 +220,7 @@ export async function streetRoute(a, b, cfg, env, log = console) {
       if (km < crow * 0.8 || km > crow * cfg.maxRouteRatio) throw new Error(`detour ${(km / crow).toFixed(2)}x`);
       // the service starts at the nearest street; start and end exactly at the city markers
       const full = [[a.lat, a.lon], ...pts, [b.lat, b.lon]];
-      const path = simplifyTo(full, MAX_POINTS);
+      const path = simplifyTo(full, MAX_POINTS, PATH_TOL_DEG);
       const { segments, km: kmBy } = pathSegments(path, km, cfg);
       const hours = kmBy.walk / cfg.walkKmh + kmBy.swim / cfg.swimKmh + kmBy.fly / cfg.flyKmh;
       return {
@@ -219,7 +228,7 @@ export async function streetRoute(a, b, cfg, env, log = console) {
         km: Math.round(km * 10) / 10,
         hours,
         path: encodePolyline(path),
-        trail: encodePolyline(simplifyTo(path, TRAIL_POINTS)),
+        trail: encodePolyline(simplifyTo(path, TRAIL_POINTS, TRAIL_TOL_DEG)),
         segs: segments.map((s) => [s.mode, Math.round(s.d0 * 1e5) / 1e5, Math.round(s.d1 * 1e5) / 1e5]),
         kmBy,
       };

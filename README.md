@@ -123,7 +123,7 @@ On the free plan you can never be charged: if a limit is hit, the API answers wi
 | 100,000 Worker requests/day | 1 request per minute per visible tab, 1 per 5 min if the visitor is idle, none in hidden tabs; cheers ride along in the same request; cron every 10 min = 144/day. ≈ 1,600 hours of active viewing per day. |
 | 10 ms CPU per request | Map/route maths is cached; picking new cities runs only when a leg ends (~3 ms). |
 | 5 M D1 rows read/day | Past trip and cheers are cached in memory; a normal refresh reads ~15 rows. The Pond is cached by version. |
-| Street routes | One request to a free OpenStreetMap routing service per leg (when the votes close), not per visitor. Stored in D1 and simplified to ≤ 400 points. If the service is down: straight line. |
+| Street routes | One request to a free OpenStreetMap routing service per leg (when the votes close), not per visitor. Stored in D1 with street-level detail (≤ 2,500 points; the trip so far ≤ 250 per leg, sent to browsers only when it changes). If the service is down: straight line. |
 | 100,000 D1 rows written/day | Only votes, cheers (1 per person per 10 min), supporters and the visitor counter write. |
 
 Check usage anytime: Cloudflare dashboard → *Workers & Pages → kugo-api → Metrics* and *D1 → kugo → Metrics*.
