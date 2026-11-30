@@ -74,13 +74,15 @@ p { margin: .4em 0; }
 .wordart .alt { color: var(--pink); }
 .wordart .alt2 { color: var(--sky); }
 .page-title { margin: .15rem 0 0; color: #fff; font: 700 1.1rem var(--ui); text-shadow: 1px 1px 0 #000; }
-.under-construction {
-  display: inline-flex; align-items: center; gap: .5rem; margin-top: .15rem;
-  font: 700 .85rem var(--ui); color: var(--ink); padding: 3px 10px;
-  background: repeating-linear-gradient(-45deg, var(--duck) 0 12px, var(--ink) 12px 24px);
-  border: 2px solid var(--ink);
+.tagline {
+  margin: .15rem 0 0; max-width: 34rem; display: inline-block;
+  font: 700 .85rem/1.35 var(--ui); color: var(--ink); padding: 3px 10px 3px 40px;
+  background: var(--duck) url(/img/ui/trail.webp) 4px center / 32px auto no-repeat;
+  border: 2px solid var(--ink); box-shadow: 3px 3px 0 rgba(0, 0, 0, .35);
 }
-.under-construction span { background: var(--duck); padding: 0 6px; }
+.h-ico { display: inline-block; width: 1.3em; height: 1.3em; object-fit: contain; vertical-align: -.25em; margin-right: .25em; }
+.scene { display: block; margin: .8rem auto 0; max-width: 100%; height: auto; }
+.pond-hug { max-height: 210px; width: auto; justify-self: center; }
 
 .desk-icons { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin: .8rem 0 0; padding: 0; list-style: none; }
 .desk-icons a {
@@ -212,7 +214,7 @@ label.lbl { font: .9rem var(--ui); display: block; margin: .5rem 0 .2rem; }
 .traveler-marker .bubble::after { content: ''; position: absolute; left: 50%; bottom: -9px; width: 12px; height: 12px; background: #fff; border-right: 2px solid var(--ink); border-bottom: 2px solid var(--ink); transform: translateX(-50%) rotate(45deg); }
 .traveler-marker .bubble b { display: block; font: .75rem var(--ui); color: var(--ink-soft); }
 .traveler-marker.talk .bubble { opacity: 1; transform: translateX(-50%) scale(1); }
-.traveler-marker.sprint::before { content: '💨'; position: absolute; left: -18px; bottom: 6px; font-size: 22px; animation: puff .5s infinite alternate; }
+.traveler-marker.sprint::before { content: ''; position: absolute; left: -30px; bottom: 4px; width: 30px; height: 20px; background: url(/img/ui/trail.webp) center / contain no-repeat; opacity: .85; animation: puff .5s steps(2) infinite; }
 .traveler-marker.flip.sprint::before { left: auto; right: -18px; transform: scaleX(-1); }
 @keyframes puff { to { opacity: .3; transform: translateX(-4px); } }
 .stamp-marker { font: .95rem var(--hand); white-space: nowrap; color: var(--ink); background: var(--paper); border: 2px dashed var(--ink); padding: 0 6px; transform: translate(-50%, 6px) rotate(-3deg); display: inline-block; }
@@ -237,7 +239,9 @@ label.lbl { font: .9rem var(--ui); display: block; margin: .5rem 0 .2rem; }
 .postcard { margin-top: .8rem; padding: .9rem; background: #fffdf6; box-shadow: 3px 4px 0 rgba(0, 0, 0, .3); transform: rotate(-1deg); background-image: linear-gradient(90deg, transparent 64%, rgba(242, 154, 46, .5) 64% calc(64% + 2px), transparent 0); }
 .postcard .pc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: .5rem; }
 .postcard h3 { font-size: 1.5rem; margin: 0; }
-.postcard .stamp { flex: none; width: 56px; height: 64px; display: grid; place-items: center; font: 700 .9rem var(--ui); background: var(--pink); outline: 3px dotted var(--paper); outline-offset: -6px; border: 2px solid var(--ink); transform: rotate(4deg); }
+.postcard .stamp { flex: none; position: relative; width: 64px; height: 64px; transform: rotate(4deg); }
+.postcard .stamp img { width: 64px; height: 64px; display: block; }
+.postcard .stamp span { position: absolute; right: -6px; bottom: -4px; font: 700 .75rem var(--ui); color: #b3261e; border: 2px solid #b3261e; border-radius: 50%; padding: 4px 3px; background: rgba(255, 253, 246, .75); transform: rotate(-14deg); }
 .postcard p { margin: .4rem 0 0; font-size: 1.08rem; }
 .postcard small { font: .8rem var(--ui); color: var(--ink-soft); }
 

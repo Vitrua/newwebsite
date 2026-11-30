@@ -245,13 +245,13 @@ function turbo(t: Traveler) {
   return t.boosts.filter((b) => b.kind === 'supporter' && now() < b.at + b.windowMs).pop() ?? null;
 }
 
-const thanksLine = (name: string | null) => (name ? `Thank you, ${escapeHtml(name)}! 💛` : 'Thank you, kind friend! 💛');
+const thanksLine = (name: string | null) => (name ? `Thank you, ${escapeHtml(name)}!` : 'Thank you, kind friend!');
 
 function thank(travelerId: string, name: string | null) {
   say(travelerId, thanksLine(name), 9000);
   const dlg = document.getElementById('thanks-dialog');
   if (dlg) {
-    document.getElementById('thanks-text')!.innerHTML = `${name ? `<b>${escapeHtml(name)}</b>` : 'Someone'} joined the pond! 🎉`;
+    document.getElementById('thanks-text')!.innerHTML = `${name ? `<b>${escapeHtml(name)}</b>` : 'Someone'} joined the pond!`;
     (document.getElementById('thanks-img') as HTMLImageElement).src = `/img/pond/${['chick-4', 'turtle-6', 'chick-2', 'turtle-2'][(Math.random() * 4) | 0]}.webp`;
     dlg.hidden = false;
     clearTimeout((dlg as any)._t);
@@ -261,7 +261,8 @@ function thank(travelerId: string, name: string | null) {
     for (let i = 0; i < 40; i++) {
       const c = document.createElement('span');
       c.className = 'confetti';
-      c.textContent = ['🎉', '✨', '💛', '🦆', '🐢', '⭐'][(Math.random() * 6) | 0];
+      c.textContent = ['★', '✦', '♥', '✶', '●', '✧'][(Math.random() * 6) | 0];
+      c.style.color = ['#f6c33b', '#f39bb0', '#7cc4e8', '#8bc34a', '#f29a2e'][(Math.random() * 5) | 0];
       c.style.left = `${Math.random() * 100}vw`;
       c.style.animationDuration = `${2.5 + Math.random() * 2.5}s`;
       c.style.animationDelay = `${Math.random() * 0.8}s`;
@@ -343,7 +344,7 @@ function drawStatic() {
   for (const o of dl.options) {
     L.polyline(arc(dl.to, o.city, 0, 1, 10), { color: o.crossing ? '#1084d0' : '#000080', weight: 2, opacity: 0.55, dashArray: '4 8' }).addTo(candLayer);
     L.marker([o.city.lat, o.city.lon], { icon: L.divIcon({ className: '', html: '<div class="dot-marker cand"></div>', iconSize: [12, 12], iconAnchor: [6, 6] }) })
-      .bindTooltip(`Option: ${escapeHtml(o.city.name)}${o.crossing ? ' ✈️' : ''}`, { direction: 'top' })
+      .bindTooltip(`Option: ${escapeHtml(o.city.name)}${o.crossing ? ' (across the sea)' : ''}`, { direction: 'top' })
       .addTo(candLayer);
   }
   const key = `${t.id}:${t.leg.id}`;
@@ -434,10 +435,10 @@ function tick() {
   $('sb-togo').textContent = t.leg.waiting ? 'waiting for votes' : `${togo.toFixed(1)} km to go`;
   $('sb-eta').textContent = left > 0 ? `ETA ${new Date(t.leg.arriveAt).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : 'arriving…';
   const tray = document.getElementById('tray-kugo');
-  if (tray) tray.textContent = `${MODE_ICON[w.mode] ?? '🧳'} ${t.leg.waiting ? t.leg.from.name : t.leg.to.name}`;
+  if (tray) tray.textContent = `${t.leg.waiting ? t.leg.from.name : t.leg.to.name}`;
   $('ticker').textContent = t.leg.waiting
-    ? `★ ${t.name} leaves ${t.leg.from.name} in ${fmtDuration(left)} ★ Vote for his first destination! ★ ${t.poll.totalVotes} votes so far ★ Send a cheer to give him a speed boost ★`
-    : `★ ${t.name} is ${MODE_LABEL[w.mode] ?? 'travelling'} from ${t.leg.from.name} to ${t.leg.to.name} ★ ${togo.toFixed(1)} km to go ★ Arrives in ${fmtDuration(left)} ★ Vote where he goes after ${t.leg.to.name}! ★ Send a cheer = speed boost ★`;
+    ? `★ ${t.name} leaves ${t.leg.from.name} in ${fmtDuration(left)} ★ Vote for his first destination! ★ ${t.poll.totalVotes} votes so far ★ Send a cheer to give him a speed boost ★ He is collecting facts from cities and towns all over the world ★`
+    : `★ ${t.name} is ${MODE_LABEL[w.mode] ?? 'travelling'} from ${t.leg.from.name} to ${t.leg.to.name} ★ ${togo.toFixed(1)} km to go ★ Arrives in ${fmtDuration(left)} ★ Vote where he goes after ${t.leg.to.name}! ★ Send a cheer = speed boost ★ He is collecting facts from cities and towns all over the world ★`;
   drawLive();
   if (left < -1500 && !reloading) {
     reloading = true;
@@ -502,7 +503,7 @@ function renderPoll(t: Traveler) {
       const pct = t.poll.totalVotes ? Math.round((o.votes / t.poll.totalVotes) * 100) : 0;
       const modes = Object.entries(o.modes).map(([m, km]) => `<span class="pill ${m}">${MODE_ICON[m]} ${km} km</span>`).join('');
       return `<li class="option crayon-box${t.poll.myVote === o.city.id ? ' mine' : ''}${o.crossing ? ' sea' : ''}">
-        ${o.crossing ? '<span class="pill sea">✈️ across the sea!</span>' : ''}
+        ${o.crossing ? '<span class="pill sea">across the sea!</span>' : ''}
         <span class="name">${flag(o.city.cc)} ${escapeHtml(o.city.name)}</span>
         <span class="meta"><svg class="arrow" viewBox="0 0 24 24" style="transform:rotate(${o.bearing}deg)" aria-hidden="true"><path d="M12 2 L19 20 L12 15 L5 20 Z" fill="#f29a2e" stroke="#2b1d14" stroke-width="2" stroke-linejoin="round"/></svg>${o.compass} · ${o.distanceKm} km · ~${fmtShort(o.hours)}</span>
         <span class="modes">${modes}</span>
@@ -531,7 +532,7 @@ async function vote(cityId: number) {
     }
     const name = sel()!.poll.options.find((o) => o.city.id === cityId)?.city.name ?? 'there';
     msg.textContent = `Thanks! Your vote for ${name} is in. Here's how everyone has voted so far.`;
-    say(t.id, 'Yay! 💛', 2200, 'fly');
+    say(t.id, 'Yay!', 2200, 'fly');
     render();
   } catch (e: any) {
     msg.className = 'msg err';

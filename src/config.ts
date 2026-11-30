@@ -41,7 +41,7 @@ export const SITE = {
       kind: 'tip',
       icon: '/img/pond/chick-1.webp',
       url: 'https://ko-fi.com/vitrua',
-      blurb: 'Any amount, once or monthly. Monthly supporters become a big duck in the Pond! 🦆',
+      blurb: 'Any amount, once or monthly. Monthly supporters become a big duck in the Pond!',
       cta: 'Toss a breadcrumb on Ko-fi',
       hidden: false,
     },

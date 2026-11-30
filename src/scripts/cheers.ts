@@ -10,7 +10,7 @@ let lastSeen = 0;
 let needsTurnstile = false;
 
 const DEMO_CHEERS: Cheer[] = [
-  { id: 3, traveler: 'kugo', name: 'Giulia', message: 'Go Kugo go!! 🦆', createdAt: Date.now() - 40 * 60e3 },
+  { id: 3, traveler: 'kugo', name: 'Giulia', message: 'Go Kugo go!!', createdAt: Date.now() - 40 * 60e3 },
   { id: 2, traveler: 'kugo', name: 'Marco', message: 'Swim, little duck, swim!', createdAt: Date.now() - 3 * 3600e3 },
   { id: 1, traveler: 'kugo', name: 'Anonymous', message: 'quack quack', createdAt: Date.now() - 26 * 3600e3 },
 ];
@@ -22,7 +22,7 @@ function render(freshId?: number) {
         .slice(0, 20)
         .map((c) => `<li${c.id === freshId ? ' class="fresh"' : ''}><time>${timeAgo(c.createdAt)}</time><b>${escapeHtml(c.name)}</b>${escapeHtml(c.message)}</li>`)
         .join('')
-    : '<li>Be the first to cheer!</li>';
+    : '<li>Be the first to cheer!<img class="scene" src="/img/ui/music.webp" alt="" width="160" height="124" style="width:160px" /></li>';
 }
 
 let initialDone = false;

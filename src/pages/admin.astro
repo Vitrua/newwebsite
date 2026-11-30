@@ -69,7 +69,7 @@ import Window from '../components/Window.astro';
         : `${escapeHtml(l.from.name)} → <b>${escapeHtml(l.to.name)}</b> (${l.distanceKm} km), arrives in ${fmtDuration(l.arriveAt - Date.now())}. Chosen by: ${l.chosenBy}. Boosts: ${Math.round(l.boostMs / 60e3)} min.`;
       $('a-override').textContent = t.admin?.override ? `${flag(t.admin.override.cc)} ${t.admin.override.name}` : 'none';
       $('a-options').innerHTML = t.poll.options
-        .map((o: any) => `<tr><td>${flag(o.city.cc)} ${escapeHtml(o.city.name)}${o.crossing ? ' ✈️' : ''}</td><td>${o.compass} · ${o.distanceKm} km · ${Object.entries(o.modes).map(([m, k]) => `${MODE_ICON[m]}${k}`).join(' ')}</td><td>${o.votes}</td><td><button class="btn" data-pick="${o.city.id}">Pick this</button></td></tr>`)
+        .map((o: any) => `<tr><td>${flag(o.city.cc)} ${escapeHtml(o.city.name)}${o.crossing ? ' (sea)' : ''}</td><td>${o.compass} · ${o.distanceKm} km · ${Object.entries(o.modes).map(([m, k]) => `${MODE_ICON[m]} ${k}`).join(' ')}</td><td>${o.votes}</td><td><button class="btn" data-pick="${o.city.id}">Pick this</button></td></tr>`)
         .join('');
     }
     async function refresh() {

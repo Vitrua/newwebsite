@@ -4,10 +4,10 @@ import Window from '../components/Window.astro';
 import { SITE } from '../config';
 ---
 <Base title="The Pond" description="Thank you!" compact>
-  <Window id="pond" title="the_pond.exe - Thank you!" icon="/img/pond/chick-4.webp">
+  <Window id="pond" title="the_pond.exe - Thank you!" icon="/img/ui/pond.webp">
     <div class="support-grid" style="align-items:center">
-      <h2 class="crayon-h" style="font-size:clamp(2rem,5vw,3rem)">Thank <span class="scribble">you!</span> 💛</h2>
-      <img src="/img/hug.webp" alt="" width="260" height="171" />
+      <h2 class="crayon-h" style="font-size:clamp(2rem,5vw,3rem)">Thank <span class="scribble">you!</span></h2>
+      <img class="pond-hug" src="/img/ui/hug-3.webp" alt="" width="173" height="210" />
     </div>
     <div class="demo-banner" id="pond-demo" hidden><span>DEMO MODE</span></div>
     <div class="pond" id="pond-water" aria-live="polite"><p class="ui">…</p></div>
@@ -15,14 +15,14 @@ import { SITE } from '../config';
     <Fragment slot="status"><span class="grow" id="pond-status">…</span></Fragment>
   </Window>
 
-  <Window id="join" title="join_the_pond.exe" icon="/img/start-icon.png">
+  <Window id="join" title="join_the_pond.exe" icon="/img/ui/bread.webp">
     <div class="support">
       {SITE.support.filter((s) => !s.hidden).map((s) => (
         <div class="card crayon-box" style={s.kind === 'member' ? '--c:var(--title2)' : ''}>
           <h3><img src={s.icon} alt="" />{s.label}</h3>
           {s.blurb && <p style="margin:0">{s.blurb}</p>}
           {s.url ? <a class={`btn ${s.kind === 'member' ? 'sky' : 'duck'}`} href={s.url} rel="noopener" target="_blank" style="margin-top:auto">{s.cta}</a>
-                 : <span class="soon">🚧 coming soon 🚧</span>}
+                 : <span class="soon">coming soon</span>}
         </div>
       ))}
     </div>
@@ -60,13 +60,13 @@ import { SITE } from '../config';
       try {
         page = DEMO ? demoPage(shown) : await api<Page>(`/api/supporters?limit=${PAGE}&offset=${shown}`);
       } catch {
-        if (!shown) water.innerHTML = '<p class="ui">The pond is frozen right now. Try again later.</p>';
+        if (!shown) water.innerHTML = '<p class="ui">The pond is frozen right now. Try again later.</p><img class="scene" src="/img/ui/book.webp" alt="" width="220" height="176" />';
         more.disabled = false;
         return;
       }
       document.getElementById('pond-demo')!.hidden = !DEMO;
       total = page.total;
-      if (!shown) water.innerHTML = total ? '' : '<p class="crayon-h" style="text-align:center">🥺</p>';
+      if (!shown) water.innerHTML = total ? '' : '<img class="scene" src="/img/ui/water.webp" alt="" width="240" height="190" />';
       water.insertAdjacentHTML('beforeend', page.supporters.map((s, i) => card(s, shown + i)).join(''));
       shown += page.supporters.length;
       document.getElementById('pond-status')!.textContent = `${total} in the pond`;

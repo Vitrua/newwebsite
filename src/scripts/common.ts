@@ -71,8 +71,8 @@ export function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
 
-export const MODE_LABEL: Record<string, string> = { walk: '🦶 waddling', swim: '🌊 swimming', fly: '✈️ flying', run: '💨 sprinting', idle: '🧳 packing' };
-export const MODE_ICON: Record<string, string> = { walk: '🦶', swim: '🌊', fly: '✈️' };
+export const MODE_LABEL: Record<string, string> = { walk: 'waddling', swim: 'swimming', fly: 'flying', run: 'sprinting', idle: 'packing' };
+export const MODE_ICON: Record<string, string> = { walk: 'walk', swim: 'swim', fly: 'fly' };
 
 /** Tiny event bus between the cheers box and the map. */
 export const bus = new EventTarget();

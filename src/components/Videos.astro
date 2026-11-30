@@ -5,8 +5,8 @@ import { getLatestVideos } from '../lib/youtube';
 const videos = await getLatestVideos();
 const fmt = (d: string) => (d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 ---
-<Window id="videos" title="fresh_from_the_pond.avi - Latest videos" icon="/img/start-icon.png">
-  <h2 class="crayon-h">📺 Fresh from the <span class="scribble">pond</span></h2>
+<Window id="videos" title="fresh_from_the_pond.avi - Latest videos" icon="/img/ui/youtube.webp">
+  <h2 class="crayon-h"><img class="h-ico" src="/img/ui/youtube.webp" alt="" width="40" height="40" />Fresh from the <span class="scribble">pond</span></h2>
   {videos.length > 0 ? (
     <div class="videos">
       {videos.map((v, i) => (
@@ -21,7 +21,7 @@ const fmt = (d: string) => (d ? new Date(d).toLocaleDateString('en-GB', { day: '
       ))}
     </div>
   ) : (
-    <p>The video feed is taking a nap. Catch everything on <a href={`https://www.youtube.com/${SITE.youtube.handle}`}>YouTube</a>.</p>
+    <div><p>The video feed is taking a nap. Catch everything on <a href={`https://www.youtube.com/${SITE.youtube.handle}`}>YouTube</a>.</p><img class="scene" src="/img/ui/picnic.webp" alt="" width="300" height="220" loading="lazy" /></div>
   )}
   <p style="margin:1.1rem 0 0;text-align:center">
     <a class="btn pink big" href={`https://www.youtube.com/${SITE.youtube.handle}?sub_confirmation=1`} rel="noopener" target="_blank">★ Subscribe on YouTube ★</a>

@@ -2,8 +2,8 @@
 import Window from './Window.astro';
 import { GUESTS } from '../data/guests';
 ---
-<Window id="guests" title="friends_of_the_pond.htm - Guests" icon="/img/guest-vitrua.webp">
-  <h2 class="crayon-h">🎤 Guests on the <span class="scribble">show</span></h2>
+<Window id="guests" title="friends_of_the_pond.htm - Guests" icon="/img/ui/guests.webp">
+  <h2 class="crayon-h"><img class="h-ico" src="/img/ui/guests.webp" alt="" width="40" height="40" />Guests on the <span class="scribble">show</span></h2>
   <div class="guests">
     {GUESTS.map((g) => {
       const Tag = g.link ? 'a' : 'div';

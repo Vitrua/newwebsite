@@ -21,12 +21,12 @@ const year = new Date().getFullYear();
 // Desktop icons + taskbar + start menu share one list, so adding a section is one line.
 const nav = [
   { href: '/#journey', label: 'Kugo’s Trip', icon: '/sprites/kugo/icon.png' },
-  { href: '/#cheers', label: 'Cheers', emo: '📣' },
-  { href: '/#videos', label: 'Videos', emo: '📺' },
-  { href: '/#guests', label: 'Guests', icon: '/img/guest-vitrua.webp' },
-  { href: '/#drops', label: 'Bulletin', emo: '📌' },
-  { href: '/#support', label: 'Feed the Duck', emo: '🍞' },
-  { href: '/supporters', label: 'The Pond', icon: '/img/pond/chick-4.webp' },
+  { href: '/#cheers', label: 'Cheers', icon: '/img/ui/megaphone.webp' },
+  { href: '/#videos', label: 'Videos', icon: '/img/ui/youtube.webp' },
+  { href: '/#guests', label: 'Guests', icon: '/img/ui/guests.webp' },
+  { href: '/#drops', label: 'Bulletin', icon: '/img/ui/board.webp' },
+  { href: '/#support', label: 'Feed the Duck', icon: '/img/ui/bread.webp' },
+  { href: '/supporters', label: 'The Pond', icon: '/img/ui/pond.webp' },
 ];
 ---
 <!doctype html>
@@ -41,7 +41,7 @@ const nav = [
     <link rel="apple-touch-icon" href="/img/apple-touch-icon.png" />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
-    <meta property="og:image" content={new URL('/img/hug.webp', SITE.url).href} />
+    <meta property="og:image" content={new URL('/img/ui/hug-1.webp', SITE.url).href} />
     <meta name="theme-color" content="#008080" />
     {noindex && <meta name="robots" content="noindex" />}
   </head>
@@ -62,7 +62,7 @@ const nav = [
         <a href="/" aria-label="Vitrua.top home"><img class="desk-logo" src="/img/logo.webp" alt="" width="72" height="70" /></a>
         <div>
           {compact ? <p class="wordart">Vitrua<span class="alt2">.top</span></p> : <h1 class="wordart">Vitrua<span class="alt2">.top</span></h1>}
-          {compact && title ? <h1 class="page-title">{title}</h1> : <div class="under-construction"><span>🚧 UNDER CONSTRUCTION 🚧</span></div>}
+          {compact && title ? <h1 class="page-title">{title}</h1> : <p class="tagline">Kugo is on a journey to collect facts from cities and towns all over the world.</p>}
         </div>
       </div>
       <nav aria-label="Desktop">
@@ -72,7 +72,7 @@ const nav = [
           ))}
         </ul>
       </nav>
-      <div class="marquee" aria-hidden="true"><span id="ticker">★ Welcome to Vitrua.top ★ Kugo is travelling the world ★ You choose where he goes next ★ Send a cheer to give him a speed boost ★</span></div>
+      <div class="marquee" aria-hidden="true"><span id="ticker">★ Welcome to Vitrua.top ★ Kugo is on a journey to collect facts from cities and towns all over the world ★ You choose where he goes next ★ Send a cheer to give him a speed boost ★</span></div>
     </header>
 
     <main class="page" id="main">
@@ -91,7 +91,7 @@ const nav = [
       </div>
       <div class="webring">
         <a href="#" data-ring="prev">« prev</a>
-        <span>🦆 The Duckling Webring 🦆</span>
+        <span>The Duckling Webring</span>
         <a href="#" data-ring="random">random</a>
         <a href="#" data-ring="next">next »</a>
       </div>
@@ -111,13 +111,13 @@ const nav = [
         ))}
         <li><hr /></li>
         <li><a role="menuitem" href="https://www.youtube.com/@Vitrua" rel="noopener"><span class="i" aria-hidden="true">▶️</span>YouTube channel</a></li>
-        <li><a role="menuitem" href="/privacy"><span class="i" aria-hidden="true">🔒</span>Privacy</a></li>
+        <li><a role="menuitem" href="/privacy"><img src="/img/ui/board.webp" alt="" />Privacy</a></li>
       </ul>
     </div>
 
     <div class="dialog" id="thanks-dialog" role="alertdialog" aria-labelledby="thanks-title" hidden>
       <div class="titlebar"><span class="t" id="thanks-title">New supporter!</span><button class="x" type="button" aria-label="Close" data-close>×</button></div>
-      <div class="dlg-body"><img id="thanks-img" src="/img/pond/chick-4.webp" alt="" width="64" height="64" /><p id="thanks-text"></p></div>
+      <div class="dlg-body"><img id="thanks-img" src="/img/ui/party.webp" alt="" width="120" height="98" /><p id="thanks-text"></p></div>
       <div class="dlg-btns"><button class="btn" type="button" data-close>OK</button></div>
     </div>
 
@@ -127,7 +127,7 @@ const nav = [
         {nav.filter((n) => n.href.startsWith('/#')).map((n) => <a class="btn" href={n.href} data-target={n.href.slice(2)}>{n.label}</a>)}
       </div>
       <div class="tray">
-        <span class="hide-sm" title="Kugo status" id="tray-kugo">🦆</span>
+        <span class="hide-sm" title="Kugo status" id="tray-kugo">Kugo</span>
         <span id="clock">--:--</span>
       </div>
     </div>

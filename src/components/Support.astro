@@ -2,23 +2,23 @@
 import Window from './Window.astro';
 import { SITE } from '../config';
 ---
-<Window id="support" title="feed_the_duck.exe" icon="/img/pond/chick-4.webp">
+<Window id="support" title="feed_the_duck.exe" icon="/img/ui/bread.webp">
   <div class="support-grid">
     <div>
-      <h2 class="crayon-h">🍞 Feed the <span class="scribble">duck</span></h2>
+      <h2 class="crayon-h"><img class="h-ico" src="/img/ui/bread.webp" alt="" width="40" height="40" />Feed the <span class="scribble">duck</span></h2>
       <div class="support">
         {SITE.support.filter((s) => !s.hidden).map((s) => (
           <div class="card crayon-box" style={s.kind === 'member' ? '--c:var(--title2)' : ''}>
             <h3><img src={s.icon} alt="" />{s.label}</h3>
             {s.blurb && <p style="margin:0;font-size:1.05rem">{s.blurb}</p>}
             {s.url ? <a class={`btn ${s.kind === 'member' ? 'sky' : 'duck'}`} href={s.url} rel="noopener" target="_blank" style="margin-top:auto">{s.cta}</a>
-                   : <span class="soon">🚧 coming soon 🚧</span>}
+                   : <span class="soon">coming soon</span>}
           </div>
         ))}
       </div>
-      <p style="margin:.9rem 0 0"><a href="/supporters">🦆🐢 Visit the Pond →</a></p>
+      <p style="margin:.9rem 0 0"><a href="/supporters">Visit the Pond →</a></p>
     </div>
-    <img src="/img/hug.webp" alt="" width="300" height="198" />
+    <img src="/img/ui/hug-4.webp" alt="" width="300" height="226" />
   </div>
-  <Fragment slot="status"><span class="grow">🔒 Payments via Ko-fi</span></Fragment>
+  <Fragment slot="status"><span class="grow">Payments via Ko-fi</span></Fragment>
 </Window>

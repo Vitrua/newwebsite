@@ -6,11 +6,11 @@ const now = new Date();
 const all = await getCollection('drops', ({ data }) => !data.draft && (!data.expires || data.expires > now));
 const drops = all.sort((a, b) => Number(b.data.pinned) - Number(a.data.pinned) || b.data.date.getTime() - a.data.date.getTime()).slice(0, 9);
 const rendered = await Promise.all(drops.map(async (d) => ({ d, Content: (await render(d)).Content })));
-const label: Record<string, string> = { survey: '📋 survey', news: '📣 news', download: '💾 download', link: '🔗 link', art: '🖍️ art' };
+const label: Record<string, string> = { survey: 'survey', news: 'news', download: 'download', link: 'link', art: 'art' };
 const fresh = (d: Date) => now.getTime() - d.getTime() < 14 * 864e5;
 ---
 {drops.length > 0 && (
-  <Window id="drops" title="bulletin_board.txt - Surveys, news & bits" icon="/img/start-icon.png">
+  <Window id="drops" title="bulletin_board.txt - Surveys, news & bits" icon="/img/ui/board.webp">
     <div class="board">
       {rendered.map(({ d, Content }) => (
         <article class="note">

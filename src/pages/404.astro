@@ -3,13 +3,13 @@ import Base from '../layouts/Base.astro';
 import Window from '../components/Window.astro';
 ---
 <Base title="404" noindex compact>
-  <Window id="error" title="Error" icon="/img/start-icon.png">
+  <Window id="error" title="Error" icon="/img/ui/stamp.webp">
     <div style="display:flex;gap:1.2rem;align-items:center;flex-wrap:wrap">
       <div class="sprite" data-anim="swim" data-character="kugo" style="--size:140px"></div>
       <div>
         <h1 class="crayon-h">404: Kugo paddled off the map</h1>
         <p>This page has performed an illegal operation and swam away.</p>
-        <p><a class="btn duck" href="/">OK</a> <a class="btn" href="/#cheers">Send a cheer instead</a></p>
+        <img class="scene" src="/img/ui/ball.webp" alt="" width="220" height="185" style="margin:0 0 .6rem" /><p><a class="btn duck" href="/">OK</a> <a class="btn" href="/#cheers">Send a cheer instead</a></p>
       </div>
     </div>
   </Window>

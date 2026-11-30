@@ -9,8 +9,8 @@ import { SITE } from '../config';
       <summary>View</summary>
       <div class="menu">
         <button type="button" id="btn-follow">⌖ Follow the traveler</button>
-        <button type="button" id="btn-overview">🗺 Whole trip</button>
-        <button type="button" id="btn-options">🧭 Next options</button>
+        <button type="button" id="btn-overview">Whole trip</button>
+        <button type="button" id="btn-options">Next options</button>
       </div>
     </details>
     <details>
@@ -50,13 +50,13 @@ import { SITE } from '../config';
       <div class="postcard" aria-live="polite">
         <div class="pc-head">
           <div><small id="pc-heading">Next stop</small><h3 id="pc-city">…</h3><small id="pc-country"></small></div>
-          <div class="stamp" id="pc-stamp" aria-hidden="true">IT</div>
+          <div class="stamp" aria-hidden="true"><img src="/img/ui/stamp.webp" alt="" width="64" height="64" /><span id="pc-stamp">IT</span></div>
         </div>
         <p id="pc-text"></p>
         <small id="pc-source"></small>
       </div>
       <div class="cheers" id="cheers">
-        <div class="hd"><span>📣 Cheers</span><small>+{SITE.boostMinutes} min speed each</small></div>
+        <div class="hd"><span><img class="h-ico" src="/img/ui/megaphone.webp" alt="" width="20" height="20" />Cheers</span><small>+{SITE.boostMinutes} min speed each</small></div>
         <form id="cheer-form" novalidate>
           <input class="field" id="cheer-msg" name="message" maxlength="140" required placeholder="Go Kugo go!" aria-label="Your cheer" />
           <button class="btn duck" type="submit" id="cheer-submit">Cheer!</button>
@@ -70,13 +70,13 @@ import { SITE } from '../config';
   </div>
 
   <Fragment slot="status">
-    <span id="sb-mode">🦆 Ready</span>
+    <span id="sb-mode">Ready</span>
     <span id="sb-togo">-</span>
     <span class="grow" id="sb-eta">-</span>
   </Fragment>
 </Window>
 
-<Window id="vote" title="where_next.exe - You decide!" icon="/img/start-icon.png">
+<Window id="vote" title="where_next.exe - You decide!" icon="/img/ui/stamp.webp">
   <div class="vote-head">
     <h2 class="crayon-h">After <span class="scribble" id="poll-after">…</span>, <span id="poll-who">Kugo</span> goes to…</h2>
     <span class="ui" style="font-size:.95rem">Polls close in <b id="poll-closes">--</b> · <span id="poll-total">0 votes</span></span>
