@@ -11,6 +11,15 @@ const SPRINT_MS = 6000;
 
 const out = (c) => ({ id: c.id, traveler: c.traveler, name: c.name, message: c.message, createdAt: c.created_at });
 
+// Latest cheers, cached per Worker instance for 15 s and cleared when someone cheers here.
+let cheersCache = { at: 0, list: [] };
+export async function latestCheers(env) {
+  if (Date.now() - cheersCache.at < 15e3) return cheersCache.list;
+  const { results } = await env.DB.prepare("SELECT * FROM comments WHERE status = 'visible' ORDER BY created_at DESC LIMIT 20").all();
+  cheersCache = { at: Date.now(), list: results.map(out) };
+  return cheersCache.list;
+}
+
 export async function listCheers(req, env) {
   const url = new URL(req.url);
   const limit = Math.min(50, Math.max(1, Number(url.searchParams.get('limit')) || 20));
@@ -45,6 +54,7 @@ export async function postCheer(req, env) {
     .bind(traveler, name, message, now, moderated ? 'pending' : 'visible', author)
     .first();
   if (!moderated) await cheerBoost(env, row);
+  cheersCache.at = 0;
   return json({ ok: true, pending: moderated, cheer: out(row) }, 200, req, env);
 }
 
@@ -61,5 +71,6 @@ export async function adminSetCheer(req, env, id) {
   if (!c) return json({ error: 'Not found' }, 404, req, env);
   await env.DB.prepare('UPDATE comments SET status = ? WHERE id = ?').bind(body.status, id).run();
   if (body.status === 'visible' && !c.boosted) await cheerBoost(env, c);
+  cheersCache.at = 0;
   return json({ ok: true }, 200, req, env);
 }

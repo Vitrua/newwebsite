@@ -54,6 +54,19 @@ async function ensureStarted(db, t, cfg, now) {
   if (leg) return leg;
   const start = CITIES.get(cfg.startCityId);
   if (!start) throw new Error(`start city ${cfg.startCityId} for ${t.id} is not in cities.json`);
+  const first = t.firstDestinationId ? CITIES.get(t.firstDestinationId) : null;
+  if (first) {
+    // Set off straight away towards a fixed first destination; the first vote is for the city after it.
+    const route = routeBetween(start, first, cfg);
+    const cands = pickCandidates(first, start, new Set([start.id, first.id]), cfg);
+    await db.batch([
+      db
+        .prepare("INSERT OR IGNORE INTO legs (traveler, seq, from_id, to_id, depart_at, arrive_at, distance_km, chosen_by) VALUES (?, 1, ?, ?, ?, ?, ?, 'start')")
+        .bind(t.id, start.id, first.id, now, now + Math.max(60e3, Math.round(route.hours * 3600e3)), Math.round(route.distanceKm * 10) / 10),
+      ...optionInserts(db, t.id, 1, cands),
+    ]);
+    return activeLeg(db, t.id);
+  }
   const cands = pickCandidates(start, null, new Set([start.id]), cfg);
   await db.batch([
     db

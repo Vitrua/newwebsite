@@ -1,7 +1,6 @@
 ---
 import Window from './Window.astro';
 import { SITE } from '../config';
-const icon: Record<string, string> = { tip: '/img/pond/chick-1.webp', member: '/img/pond/turtle-6.webp' };
 ---
 <Window id="support" title="feed_the_duck.exe" icon="/img/pond/chick-4.webp">
   <div class="support-grid">
@@ -10,7 +9,7 @@ const icon: Record<string, string> = { tip: '/img/pond/chick-1.webp', member: '/
       <div class="support">
         {SITE.support.map((s) => (
           <div class="card crayon-box" style={s.kind === 'member' ? '--c:var(--title2)' : ''}>
-            <h3><img src={icon[s.kind]} alt="" />{s.label}</h3>
+            <h3><img src={s.icon} alt="" />{s.label}</h3>
             {s.blurb && <p style="margin:0;font-size:1.05rem">{s.blurb}</p>}
             {s.url ? <a class={`btn ${s.kind === 'member' ? 'sky' : 'duck'}`} href={s.url} rel="noopener" target="_blank" style="margin-top:auto">{s.cta}</a>
                    : <span class="soon">🚧 coming soon 🚧</span>}

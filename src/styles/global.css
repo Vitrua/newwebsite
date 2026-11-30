@@ -430,4 +430,6 @@ footer.site a { color: #fff; }
 
 /* pond stickers */
 .duckling img { width: var(--w, 64px); height: auto; }
+.duckling.still { animation: none; }
+.pond { content-visibility: auto; contain-intrinsic-size: auto 600px; }
 .duckling.big { --w: 128px; }

@@ -35,19 +35,39 @@ export const SITE = {
    */
   support: [
     {
-      id: 'kofi',
-      label: 'Ko-fi',
+      id: 'kofi-tip',
+      label: 'Breadcrumb',
       kind: 'tip',
+      icon: '/img/pond/chick-1.webp',
       url: '', // e.g. 'https://ko-fi.com/vitrua'
-      blurb: 'One-off tip.',
-      cta: 'Tip on Ko-fi',
+      blurb: 'One-off, any amount.',
+      cta: 'Toss a breadcrumb',
+    },
+    {
+      id: 'kofi-small',
+      label: 'Small breadcrumb',
+      kind: 'member',
+      icon: '/img/pond/chick-6.webp',
+      url: '', // e.g. 'https://ko-fi.com/vitrua/tiers'
+      blurb: '€3 / month on Ko-fi.',
+      cta: 'Join on Ko-fi',
+    },
+    {
+      id: 'kofi-big',
+      label: 'Big breadcrumb',
+      kind: 'member',
+      icon: '/img/pond/chick-4.webp',
+      url: '', // e.g. 'https://ko-fi.com/vitrua/tiers'
+      blurb: '€5 / month on Ko-fi.',
+      cta: 'Join on Ko-fi',
     },
     {
       id: 'github',
       label: 'GitHub Sponsors',
       kind: 'member',
+      icon: '/img/pond/turtle-6.webp',
       url: '', // e.g. 'https://github.com/sponsors/Vitrua'
-      blurb: 'Monthly. Members get the game downloads.',
+      blurb: 'One-off or monthly. Monthly sponsors get the game downloads.',
       cta: 'Sponsor on GitHub',
     },
   ],

@@ -25,14 +25,11 @@ function render(freshId?: number) {
     : '<li>Be the first to cheer!</li>';
 }
 
-async function load(initial = false) {
-  try {
-    if (DEMO) cheers = [...JSON.parse(localStorage.getItem('demo-cheers') || '[]'), ...DEMO_CHEERS];
-    else cheers = (await api<{ cheers: Cheer[] }>('/api/cheers?limit=20')).cheers;
-  } catch {
-    if (initial) $('cheer-list').innerHTML = '<li>…</li>';
-    return;
-  }
+let initialDone = false;
+function update(list: Cheer[]) {
+  const initial = !initialDone;
+  initialDone = true;
+  cheers = list;
   const newest = cheers[0];
   if (!initial && newest && newest.createdAt > lastSeen) bus.dispatchEvent(new CustomEvent('cheer', { detail: newest }));
   lastSeen = Math.max(lastSeen, newest?.createdAt ?? 0);
@@ -61,7 +58,6 @@ async function submit(e: SubmitEvent) {
       c = { id: Date.now() % 100000, traveler: 'kugo', name: name || 'Anonymous', message, createdAt: Date.now() };
       localStorage.setItem('demo-cheers', JSON.stringify([c, ...JSON.parse(localStorage.getItem('demo-cheers') || '[]')].slice(0, 10)));
     } else {
-      if (!needsTurnstile) needsTurnstile = (await api<{ turnstile: boolean }>('/api/state').catch(() => ({ turnstile: false }))).turnstile;
       const token = await turnstileToken($('turnstile-cheer'), needsTurnstile);
       const r = await api<{ cheer: Cheer; pending: boolean }>('/api/cheers', { method: 'POST', body: JSON.stringify({ name, message, turnstileToken: token }) });
       clearTurnstile($('turnstile-cheer'));
@@ -76,7 +72,7 @@ async function submit(e: SubmitEvent) {
       cheers = [c, ...cheers.filter((x) => x.id !== c.id)];
       render(c.id);
       bus.dispatchEvent(new CustomEvent('cheers', { detail: cheers }));
-      bus.dispatchEvent(new CustomEvent('cheer', { detail: c }));
+      bus.dispatchEvent(new CustomEvent('cheer', { detail: { ...c, own: true } }));
     }
   } catch (err: any) {
     status.className = 'msg err';
@@ -87,5 +83,11 @@ async function submit(e: SubmitEvent) {
 }
 
 $('cheer-form').addEventListener('submit', submit);
-load(true);
-setInterval(() => !document.hidden && load(), DEMO ? 600000 : 40000);
+// Live: cheers arrive together with the map refresh (one request instead of two). Demo: local list.
+if (DEMO) update([...JSON.parse(localStorage.getItem('demo-cheers') || '[]'), ...DEMO_CHEERS]);
+else
+  bus.addEventListener('state-cheers', (e) => {
+    const d = (e as CustomEvent<{ cheers: Cheer[]; turnstile: boolean }>).detail;
+    needsTurnstile = d.turnstile;
+    update(d.cheers);
+  });

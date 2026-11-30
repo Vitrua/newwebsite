@@ -25,17 +25,45 @@ async function upsert(db, s) {
     )
     .bind(s.source, s.externalId, s.name ? censor(clean(s.name, 40)) : null, s.showName ? 1 : 0, s.at, s.at, s.memberUntil ?? 0)
     .run();
+  await bumpPond(db);
+}
+
+/** Any change to supporters bumps a version number, so cached pond pages are rebuilt. */
+async function bumpPond(db) {
+  await db.prepare("INSERT INTO counters (name, value) VALUES ('pond_version', 1) ON CONFLICT(name) DO UPDATE SET value = value + 1").run();
 }
 
 const publicName = (s) => (s.showName && s.name ? censor(clean(s.name, 40)) : null);
 
+// The pond is served in pages (big ones first) and cached in memory per version + hour,
+// so thousands of supporters cost one tiny database read per request.
+const PAGE_MAX = 500;
+const pondCache = new Map();
 export async function listSupporters(req, env) {
+  const url = new URL(req.url);
+  const limit = Math.min(PAGE_MAX, Math.max(1, Number(url.searchParams.get('limit')) || 300));
+  const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0);
   const now = Date.now();
-  const { results } = await env.DB.prepare('SELECT * FROM supporters WHERE hidden = 0 ORDER BY first_at').all();
-  const supporters = results
-    .map((s) => ({ name: s.show_name && s.name ? s.name : null, kind: s.member_until > now ? 'big' : 'small', sticker: stickerFor(s.id), since: s.first_at }))
-    .sort((a, b) => (a.kind === b.kind ? a.since - b.since : a.kind === 'big' ? -1 : 1));
-  return json({ supporters }, 200, req, env, { 'Cache-Control': 'public, max-age=60' });
+  const v = (await env.DB.prepare("SELECT value FROM counters WHERE name = 'pond_version'").first())?.value ?? 0;
+  const key = `${v}:${Math.floor(now / 3600e3)}:${limit}:${offset}`; // hourly refresh catches expired memberships
+  let body = pondCache.get(key);
+  if (!body) {
+    const [page, totals] = await Promise.all([
+      env.DB.prepare('SELECT id, name, show_name, member_until, first_at FROM supporters WHERE hidden = 0 ORDER BY (member_until > ?) DESC, first_at, id LIMIT ? OFFSET ?')
+        .bind(now, limit, offset)
+        .all(),
+      env.DB.prepare('SELECT COUNT(*) AS total, COALESCE(SUM(member_until > ?), 0) AS big FROM supporters WHERE hidden = 0').bind(now).first(),
+    ]);
+    body = {
+      total: totals.total,
+      big: totals.big,
+      offset,
+      supporters: page.results.map((s) => ({ name: s.show_name && s.name ? s.name : null, kind: s.member_until > now ? 'big' : 'small', sticker: stickerFor(s.id), since: s.first_at })),
+    };
+    if (pondCache.size > 50) pondCache.clear();
+    pondCache.set(key, body);
+  }
+  return json(body, 200, req, env, { 'Cache-Control': 'public, max-age=60' });
 }
 
 // ───────── Ko-fi ─────────
@@ -101,6 +129,7 @@ export async function polarWebhook(req, env) {
     }
   } else if (evt.type === 'subscription.revoked') {
     await env.DB.prepare("UPDATE supporters SET member_until = ? WHERE source = 'polar' AND external_id = ?").bind(now, externalId).run();
+    await bumpPond(env.DB);
   }
   return new Response('ok', { status: 202 });
 }
@@ -133,6 +162,7 @@ export async function githubWebhook(req, env) {
     await thankSupporter(env.DB, env, { name: publicName(sup), member: !oneTime });
   } else if (p.action === 'cancelled') {
     await env.DB.prepare("UPDATE supporters SET member_until = ? WHERE source = 'github' AND external_id = ?").bind(now, externalId).run();
+    await bumpPond(env.DB);
   }
   return new Response('ok', { status: 202 });
 }
@@ -169,5 +199,6 @@ export async function adminEditSupporter(req, env, id) {
       id,
     )
     .run();
+  await bumpPond(env.DB);
   return json({ ok: true }, 200, req, env);
 }

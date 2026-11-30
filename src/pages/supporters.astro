@@ -2,7 +2,6 @@
 import Base from '../layouts/Base.astro';
 import Window from '../components/Window.astro';
 import { SITE } from '../config';
-const icon: Record<string, string> = { tip: '/img/pond/chick-1.webp', member: '/img/pond/turtle-6.webp' };
 ---
 <Base title="The Pond" description="Thank you!" compact>
   <Window id="pond" title="the_pond.exe - Thank you!" icon="/img/pond/chick-4.webp">
@@ -12,6 +11,7 @@ const icon: Record<string, string> = { tip: '/img/pond/chick-1.webp', member: '/
     </div>
     <div class="demo-banner" id="pond-demo" hidden><span>DEMO MODE</span></div>
     <div class="pond" id="pond-water" aria-live="polite"><p class="ui">…</p></div>
+    <p style="text-align:center;margin:.8rem 0 0"><button class="btn" id="pond-more" type="button" hidden>More</button></p>
     <Fragment slot="status"><span class="grow" id="pond-status">…</span></Fragment>
   </Window>
 
@@ -19,7 +19,7 @@ const icon: Record<string, string> = { tip: '/img/pond/chick-1.webp', member: '/
     <div class="support">
       {SITE.support.map((s) => (
         <div class="card crayon-box" style={s.kind === 'member' ? '--c:var(--title2)' : ''}>
-          <h3><img src={icon[s.kind]} alt="" />{s.label}</h3>
+          <h3><img src={s.icon} alt="" />{s.label}</h3>
           {s.blurb && <p style="margin:0">{s.blurb}</p>}
           {s.url ? <a class={`btn ${s.kind === 'member' ? 'sky' : 'duck'}`} href={s.url} rel="noopener" target="_blank" style="margin-top:auto">{s.cta}</a>
                  : <span class="soon">🚧 coming soon 🚧</span>}
@@ -31,34 +31,50 @@ const icon: Record<string, string> = { tip: '/img/pond/chick-1.webp', member: '/
   <script>
     import { DEMO, api, escapeHtml } from '../scripts/common';
     interface S { name: string | null; kind: 'big' | 'small'; sticker: string; since: number }
-    const DEMO_POND: S[] = [
-      { name: 'Giulia', kind: 'big', sticker: 'turtle-6', since: 1 }, { name: null, kind: 'big', sticker: 'chick-8', since: 2 },
-      { name: 'Marco', kind: 'small', sticker: 'chick-4', since: 3 }, { name: null, kind: 'small', sticker: 'turtle-2', since: 4 },
-      { name: 'Sam', kind: 'small', sticker: 'chick-6', since: 5 }, { name: null, kind: 'small', sticker: 'turtle-4', since: 6 },
-    ];
+    interface Page { total: number; big: number; offset: number; supporters: S[] }
+    const PAGE = 300;
+    const ANIMATED = 120; // only the first ones bob, so thousands of stickers stay light
     const valid = /^(chick|turtle)-[1-8]$/;
-    async function fill() {
-      const water = document.getElementById('pond-water')!;
-      let list: S[];
+    const water = document.getElementById('pond-water')!;
+    const more = document.getElementById('pond-more') as HTMLButtonElement;
+    let shown = 0;
+    let total = 0;
+
+    function demoPage(offset: number): Page {
+      const names = ['Giulia', null, 'Marco', null, 'Sam', null, 'Ale', null];
+      const all: S[] = Array.from({ length: 8 }, (_, i) => ({ name: names[i], kind: i < 2 ? 'big' : 'small', sticker: `${i % 2 ? 'turtle' : 'chick'}-${(i % 8) + 1}`, since: i }));
+      return { total: all.length, big: 2, offset, supporters: all.slice(offset, offset + PAGE) };
+    }
+
+    function card(s: S, i: number) {
+      const sticker = valid.test(s.sticker) ? s.sticker : 'chick-1';
+      const label = s.name ? escapeHtml(s.name) : '';
+      const still = i >= ANIMATED ? ' still' : '';
+      return `<div class="duckling ${s.kind}${still}" style="--d:${((i * 0.37) % 3).toFixed(2)}s"${label ? ` title="${label}"` : ''}>
+        <img src="/img/pond/${sticker}.webp" alt="${label}" loading="lazy" decoding="async" width="${s.kind === 'big' ? 128 : 64}" />${label ? `<span class="nm">${label}</span>` : ''}</div>`;
+    }
+
+    async function loadPage() {
+      more.disabled = true;
+      let page: Page;
       try {
-        list = DEMO ? DEMO_POND : (await api<{ supporters: S[] }>('/api/supporters')).supporters;
+        page = DEMO ? demoPage(shown) : await api<Page>(`/api/supporters?limit=${PAGE}&offset=${shown}`);
       } catch {
-        water.innerHTML = '<p class="ui">The pond is frozen right now. Try again later.</p>';
+        if (!shown) water.innerHTML = '<p class="ui">The pond is frozen right now. Try again later.</p>';
+        more.disabled = false;
         return;
       }
       document.getElementById('pond-demo')!.hidden = !DEMO;
-      water.innerHTML = list.length
-        ? list
-            .map((s, i) => {
-              const sticker = valid.test(s.sticker) ? s.sticker : 'chick-1';
-              const label = s.name ? escapeHtml(s.name) : '';
-              return `<div class="duckling ${s.kind}" style="--d:${((i * 0.37) % 3).toFixed(2)}s"${label ? ` title="${label}"` : ''}>
-                <img src="/img/pond/${sticker}.webp" alt="${label}" />${label ? `<span class="nm">${label}</span>` : ''}</div>`;
-            })
-            .join('')
-        : '<p class="crayon-h" style="text-align:center">🥺</p>';
-      document.getElementById('pond-status')!.textContent = `${list.length} in the pond`;
+      total = page.total;
+      if (!shown) water.innerHTML = total ? '' : '<p class="crayon-h" style="text-align:center">🥺</p>';
+      water.insertAdjacentHTML('beforeend', page.supporters.map((s, i) => card(s, shown + i)).join(''));
+      shown += page.supporters.length;
+      document.getElementById('pond-status')!.textContent = `${total} in the pond`;
+      more.hidden = shown >= total;
+      more.textContent = `More (${total - shown})`;
+      more.disabled = false;
     }
-    fill();
+    more.addEventListener('click', loadPage);
+    loadPage();
   </script>
 </Base>

@@ -1,7 +1,7 @@
 // Vitrua API: Cloudflare Worker + D1.
 //
 // Public
-//   GET  /api/state                 all travelers: journey, current poll
+//   GET  /api/state                 all travelers: journey, current poll + latest cheers
 //   POST /api/vote                  { legId, cityId, turnstileToken? }
 //   GET  /api/cheers                latest cheers
 //   POST /api/cheers                { name?, message, traveler?, turnstileToken? }  → speed boost
@@ -17,7 +17,7 @@
 //   GET  /api/admin/cheers          POST /api/admin/cheers/:id { status }
 //   GET  /api/admin/supporters      POST /api/admin/supporters { name, months, showName, thank }
 //   POST /api/admin/supporters/:id  { name?, showName?, hidden?, memberUntil? }
-import { adminListCheers, adminSetCheer, listCheers, postCheer } from './cheers.js';
+import { adminListCheers, adminSetCheer, latestCheers, listCheers, postCheer } from './cheers.js';
 import { CITIES, searchCities } from './geo.js';
 import { activeLeg, advanceAll, advanceTraveler } from './journey.js';
 import { cityOut, travelerState } from './state.js';
@@ -29,7 +29,8 @@ async function fullState(req, env, { admin = false } = {}) {
   const legs = await advanceAll(env.DB, env);
   const travelers = [];
   for (const { traveler, leg } of legs) travelers.push(await travelerState(req, env, traveler, leg, { admin }));
-  return { now: Date.now(), travelers, turnstile: Boolean(env.TURNSTILE_SECRET), moderation: env.COMMENTS_MODERATION === 'true' };
+  const cheers = await latestCheers(env);
+  return { now: Date.now(), travelers, cheers, turnstile: Boolean(env.TURNSTILE_SECRET), moderation: env.COMMENTS_MODERATION === 'true' };
 }
 
 async function handle(req, env) {

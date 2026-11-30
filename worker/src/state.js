@@ -5,6 +5,7 @@ import { callerId } from './util.js';
 
 export const cityOut = (c) => (c ? { id: c.id, name: c.name, cc: c.cc, lat: c.lat, lon: c.lon, pop: c.pop } : null);
 
+const historyCache = new Map();
 const SPEED = (cfg, mode) => (mode === 'fly' ? cfg.flyKmh : mode === 'swim' ? cfg.swimKmh : cfg.walkKmh);
 
 /** Segments with distance fractions (d0,d1) AND time fractions (t0,t1), so the browser can place the traveler. */
@@ -24,11 +25,14 @@ export async function travelerState(req, env, t, leg, { admin = false } = {}) {
   const cfg = config(env, t);
   const voter = await callerId(req, env, `vote|${leg.id}`);
   const since = Date.now() - 15 * 60e3;
+  // Past legs only change when a leg completes, so they are cached per Worker instance (keeps D1 reads tiny).
+  const histKey = `${t.id}:${leg.id}`;
+  let past = historyCache.get(histKey);
   const [opts, history, mine, totals, boosts] = await Promise.all([
     db.prepare('SELECT city_id, votes FROM options WHERE leg_id = ?').bind(leg.id).all(),
-    db.prepare("SELECT from_id, to_id, depart_at, arrive_at, chosen_by FROM legs WHERE traveler = ? AND status = 'done' ORDER BY seq").bind(t.id).all(),
+    past ? null : db.prepare("SELECT from_id, to_id, depart_at, arrive_at, chosen_by FROM legs WHERE traveler = ? AND status = 'done' ORDER BY seq").bind(t.id).all(),
     db.prepare('SELECT city_id FROM votes WHERE leg_id = ? AND voter = ?').bind(leg.id, voter).first(),
-    db.prepare("SELECT COALESCE(SUM(distance_km), 0) AS km FROM legs WHERE traveler = ? AND status = 'done'").bind(t.id).first(),
+    past ? null : db.prepare("SELECT COALESCE(SUM(distance_km), 0) AS km FROM legs WHERE traveler = ? AND status = 'done'").bind(t.id).first(),
     db.prepare('SELECT id, leg_id, kind, name, ms, window_ms, created_at FROM boosts WHERE traveler = ? AND created_at > ? ORDER BY created_at').bind(t.id, since).all(),
   ]);
   const from = CITIES.get(leg.from_id);
@@ -55,11 +59,17 @@ export async function travelerState(req, env, t, leg, { admin = false } = {}) {
     })
     .sort((a, b) => a.bearing - b.bearing);
 
-  const stops = [];
-  for (const h of history.results) {
-    if (stops.length === 0) stops.push({ city: cityOut(CITIES.get(h.from_id)), arrivedAt: h.depart_at });
-    if (h.from_id !== h.to_id) stops.push({ city: cityOut(CITIES.get(h.to_id)), arrivedAt: h.arrive_at, chosenBy: h.chosen_by });
+  if (!past) {
+    const list = [];
+    for (const h of history.results) {
+      if (list.length === 0) list.push({ city: cityOut(CITIES.get(h.from_id)), arrivedAt: h.depart_at });
+      if (h.from_id !== h.to_id) list.push({ city: cityOut(CITIES.get(h.to_id)), arrivedAt: h.arrive_at, chosenBy: h.chosen_by });
+    }
+    past = { stops: list, km: totals.km };
+    if (historyCache.size > 20) historyCache.clear();
+    historyCache.set(histKey, past);
   }
+  const { stops } = past;
 
   const now = Date.now();
   const progress = leg.arrive_at > leg.depart_at ? Math.min(1, Math.max(0, (now - leg.depart_at) / (leg.arrive_at - leg.depart_at))) : 1;
@@ -84,7 +94,7 @@ export async function travelerState(req, env, t, leg, { admin = false } = {}) {
     boosts: boosts.results.map((b) => ({ id: b.id, legId: b.leg_id, kind: b.kind, name: b.name, ms: b.ms, windowMs: b.window_ms, at: b.created_at })),
     poll: { closesAt: leg.arrive_at, options, totalVotes: options.reduce((a, o) => a + o.votes, 0), myVote: mine ? mine.city_id : null },
     stops,
-    stats: { kmTravelledBefore: Math.round(totals.km * 10) / 10, citiesVisited: stops.length || 1 },
+    stats: { kmTravelledBefore: Math.round(past.km * 10) / 10, citiesVisited: stops.length || 1 },
   };
   if (admin) out.admin = { override: cityOut(CITIES.get(leg.override_city_id)) };
   return out;

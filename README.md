@@ -37,88 +37,95 @@ npm run dev        # → http://localhost:4321
 
 To also run the API locally: in a second terminal, `cd worker`, `npm install`, create `worker\.dev.vars` with `ADMIN_TOKEN="some-long-test-token"` and `VOTE_SALT="anything"`, then `npm run db:migrate:local` and `npm run dev` (→ http://localhost:8787). Put `http://localhost:8787` in `apiUrl` while testing.
 
-## 2. Put it live on vitrua.top
+## 2. Publish (replacing the old site)
 
-0. **Move the two workflow files into place** (they're in `setup/` because they couldn't be written straight into `.github`):
-   ```powershell
-   New-Item -ItemType Directory -Force .github\workflows | Out-Null
-   Move-Item setup\github-workflows\*.yml .github\workflows\
-   Remove-Item -Recurse setup
-   ```
-1. Push: `git add -A`, `git commit -m "New Kugo site"`, `git push`.
-2. **newwebsite → Settings → Pages → Source: GitHub Actions.**
-3. **Old repo → Settings → Pages:** remove the custom domain `vitrua.top`.
-4. **newwebsite → Settings → Pages → Custom domain:** `vitrua.top`, wait for the DNS check, tick **Enforce HTTPS**. Your DNS records don't change.
-5. Archive the old repo when you're happy.
+Your new code goes to **github.com/Vitrua/newwebsite**. The old site keeps running until step 2.5, so there is almost no downtime.
 
-## 3. Cloudflare setup (the API)
+**2.1 Tidy up and move the deploy workflows** (PowerShell, inside `C:\Users\jacka\projects\newwebsite`):
+```powershell
+Remove-Item src\components\Guestbook.astro, src\scripts\guestbook.ts, worker\src\comments.js, public\img\duck-big.webp, public\img\duck-small.webp -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force .github\workflows | Out-Null
+Move-Item setup\github-workflows\*.yml .github\workflows\ -Force
+Remove-Item -Recurse setup
+```
 
-The **D1 database `kugo` is already created** in your Cloudflare account with all its tables (including migration 0002), and its id is in `worker/wrangler.toml`. What's left:
+**2.2 Check it builds:** `npm install` then `npm run build` (should end with "Complete!").
 
+**2.3 Push:**
+```powershell
+git add -A
+git commit -m "New Vitrua.top site"
+git push -u origin main
+```
+
+**2.4 Turn on Pages for the new repo:** github.com/Vitrua/newwebsite → **Settings → Pages → Build and deployment → Source: GitHub Actions**. Then **Actions** tab → "Deploy site to GitHub Pages" → **Run workflow**. Wait for the green tick.
+
+**2.5 Move the domain:**
+1. Old repo → **Settings → Pages** → under *Custom domain* click **Remove**. (Optionally set *Source* to **None** to unpublish it.)
+2. New repo → **Settings → Pages → Custom domain** → type `vitrua.top` → **Save**. Wait for "DNS check successful" (minutes up to an hour). Your DNS records don't change.
+3. Tick **Enforce HTTPS** once it becomes clickable.
+4. Visit https://vitrua.top: you'll see the new site in demo mode (yellow banner).
+
+**2.6 Archive the old repo** when you're happy: old repo → Settings → General → *Archive this repository*.
+
+## 3. Cloudflare (the API), always on the free plan
+
+The database `kugo` already exists in your Cloudflare account with all its tables. In PowerShell:
 ```powershell
 cd C:\Users\jacka\projects\newwebsite\worker
 npm install
-npx wrangler login                       # opens the browser, click "Allow"
-npx wrangler deploy                      # first time: pick a workers.dev subdomain
+npx wrangler login                       # browser opens → Allow
+npx wrangler deploy                      # first time: choose a workers.dev subdomain
 ```
-It prints a URL like `https://kugo-api.<you>.workers.dev`. Then add the secrets. Generate random strings in PowerShell with
-`-join ((48..57)+(65..90)+(97..122) | Get-Random -Count 40 | % {[char]$_})`
+Note the printed URL, e.g. `https://kugo-api.<you>.workers.dev`. Open `<that URL>/api/state`: you should see Kugo walking from Venice to Treviso.
+
+Secrets (generate random strings with `-join ((48..57)+(65..90)+(97..122) | Get-Random -Count 40 | % {[char]$_})`):
 ```powershell
-npx wrangler secret put ADMIN_TOKEN      # your /admin password. Keep it somewhere safe!
-npx wrangler secret put VOTE_SALT        # another random string (never change it later)
+npx wrangler secret put ADMIN_TOKEN      # your /admin password, keep it safe
+npx wrangler secret put VOTE_SALT        # random, never change it later
 ```
-Finally put the Worker URL in `src/config.ts` → `apiUrl`, commit and push. The demo banner disappears and Kugo starts for real: he waits 24 h in Venice for the first vote, then sets off.
+Then put the URL in `src/config.ts` → `apiUrl: 'https://kugo-api.<you>.workers.dev'`, commit and push. The demo banner disappears and the real trip starts.
 
-Check it works: open `https://kugo-api.<you>.workers.dev/api/state` and you should see JSON with Venice.
+**Turnstile (bot check):** Cloudflare dashboard → *Turnstile → Add widget* → hostnames `vitrua.top` and `localhost`, mode *Managed*. Site key → `src/config.ts` → `turnstileSiteKey`; secret → `npx wrangler secret put TURNSTILE_SECRET`. Push.
 
-**Admin:** `https://vitrua.top/admin` with your `ADMIN_TOKEN`. You can see votes and override the next city (any city in the world), make the traveler arrive now, show/hide cheers, and add, hide or rename supporters.
+**Admin:** https://vitrua.top/admin with your `ADMIN_TOKEN`.
 
-**Optional auto-deploy of the Worker:** Cloudflare → *My Profile → API Tokens → Create Token → "Edit Cloudflare Workers"* + *Account → D1 → Edit*. In GitHub → *Settings → Secrets and variables → Actions* add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Pushes touching `worker/` then deploy themselves.
+## 4. Payments: Ko-fi + GitHub Sponsors
 
-**Free-tier limits:** 100,000 requests/day and 10 ms CPU per request. An open tab refreshes every 45 s (paused when hidden). Plenty for a personal site.
+Supporters appear in the Pond automatically, and each new one gives Kugo a TURBO boost and a thank-you.
 
-### Bot protection with Turnstile (do this before sharing the link)
+### Ko-fi (one-off breadcrumbs + monthly small/big breadcrumbs)
+1. Sign up at https://ko-fi.com (page name e.g. `vitrua`). **Settings → Payments**: connect **Stripe** (cheapest for cards: 1.5% + €0.25 on standard EU cards) and also PayPal if you like.
+2. **Memberships → Set up tiers**: e.g. *Small breadcrumb* €3/month and *Big breadcrumb* €5/month. (Ko-fi takes 5% on memberships on its free plan, 0% on one-off tips.)
+3. **Settings → API → Webhooks**: URL `https://kugo-api.<you>.workers.dev/api/webhooks/kofi` → Update. Open **Advanced**, copy the **Verification Token**:
+   `npx wrangler secret put KOFI_VERIFICATION_TOKEN`
+   Then click **Send Test** on that page; a test supporter should appear in the Pond (hide it in /admin).
+4. In `src/config.ts` → `support`: `kofi-tip` url `https://ko-fi.com/vitrua`, `kofi-small` and `kofi-big` url `https://ko-fi.com/vitrua/tiers`. Adjust the prices in their `blurb` to match.
 
-1. Cloudflare dashboard → **Turnstile → Add widget**. Hostnames `vitrua.top` and `localhost`, mode **Managed**.
-2. **Site key** → `src/config.ts` → `turnstileSiteKey`.
-3. **Secret key** → `npx wrangler secret put TURNSTILE_SECRET`.
+### GitHub Sponsors (one-off or monthly; monthly gets the game downloads)
+1. https://github.com/sponsors → **Get sponsored** → choose the account (your personal one, or the Vitrua organization). Fill the profile, connect payouts (Stripe), tax form (W-8BEN), enable 2FA, submit. Approval can take a few days.
+2. **Tiers:** add monthly tiers (e.g. $3, $5) and one-time tiers (e.g. $5, $10).
+3. **Game downloads (later):** create a **private repo owned by the Vitrua organization** (e.g. `Vitrua/kugo-game`, put builds in its Releases), then in each monthly tier → *Add repository*. GitHub invites sponsors and removes them on cancel.
+4. **Webhook:** Sponsors dashboard → **Webhooks → Add webhook**: URL `https://kugo-api.<you>.workers.dev/api/webhooks/github`, content type `application/json`, secret = a random string. Then:
+   `npx wrangler secret put GITHUB_WEBHOOK_SECRET` (same string). GitHub sends a "ping"; it should show a green tick.
+5. In `src/config.ts` → `support` → `github` url `https://github.com/sponsors/<account>`.
 
-Votes and cheers then show a small "I'm human" check. Limits: one vote per IP per round, one cheer per IP every 10 minutes, no links, bad words (English + Italian) masked as `c****`. Add words in `worker/src/profanity.js`. IPs are only stored as salted hashes.
+Push after editing `config.ts`. To add someone by hand (bank transfer, a friend…): /admin → Supporters.
 
-## 4. Payments and the Pond
+> Tax note (Italy): this is income; ask a commercialista (occasional income vs partita IVA, VAT on memberships). I'm not a tax advisor.
 
-**Recommendation: GitHub Sponsors for the monthly membership, Ko-fi for one-off tips.** Both add supporters to the Pond **automatically** (webhooks). Each new supporter gives Kugo a big boost (30 min off the trip for a tip, 60 for a member, spread over 10 minutes of TURBO), a "Thank you, NAME!" bubble, and a popup for everyone watching.
+## 4b. Staying inside Cloudflare's free limits
 
-| | Fee on a €2.50 monthly | Notes |
-|---|---|---|
-| **GitHub Sponsors** | **€0**: no fee from personal accounts | Each tier can grant a **private repo** automatically (your game downloads), added on subscribe, removed on cancel. Sponsors need a GitHub account and pay by card. Not a merchant of record, so ask your commercialista about VAT. |
-| Ko-fi | 0% platform fee on tips; 5% on memberships | Plus PayPal/Stripe's own card fee. Great for one-off tips. |
-| Polar | 4% + 40¢ ≈ **€0.50 (20%)** | Handles EU VAT for you. Only worth it at higher prices or yearly plans (€25/yr ≈ 5.6%). Code is kept if you ever switch. |
+On the free plan you can never be charged: if a limit is hit, the API answers with errors until midnight UTC and the site shows "Kugo is napping". The website itself (GitHub Pages) keeps working.
 
-**Game downloads for members:** don't hand out a GitHub token (it's tied to your account and can't be revoked per person). Put the game builds in a **private repository owned by a GitHub organization** (e.g. `Vitrua/kugo-game`, releases there) and attach it to your monthly tier. GitHub invites each sponsor's own account and removes them when they cancel.
+| Free limit | How the site uses it |
+|---|---|
+| 100,000 Worker requests/day | 1 request per minute per visible tab, 1 per 5 min if the visitor is idle, none in hidden tabs; cheers ride along in the same request; cron every 10 min = 144/day. ≈ 1,600 hours of active viewing per day. |
+| 10 ms CPU per request | Map/route maths is cached; picking new cities runs only when a leg ends (~3 ms). |
+| 5 M D1 rows read/day | Past trip and cheers are cached in memory; a normal refresh reads ~15 rows. The Pond is cached by version. |
+| 100,000 D1 rows written/day | Only votes, cheers (1 per person per 10 min), supporters and the visitor counter write. |
 
-### GitHub Sponsors (membership → big sticker in the Pond)
-
-1. https://github.com/sponsors → **Get sponsored** → choose your account (or the Vitrua org). Connect payouts (Stripe), fill the tax form (W-8BEN), wait for approval.
-2. Create a **monthly tier**, e.g. $3, and optionally a one-time tier. In the monthly tier, **add the private game repository** (it must belong to an organization).
-3. **Sponsors dashboard → Webhooks → Add webhook:** URL `https://kugo-api.<you>.workers.dev/api/webhooks/github`, content type `application/json`, a random **secret**. Then `npx wrangler secret put GITHUB_WEBHOOK_SECRET` with the same secret.
-4. Put your Sponsors URL in `config.ts` (`support` → `github`).
-
-Names are shown only for sponsors whose sponsorship is public. Monthly sponsors stay big until they cancel.
-
-### Ko-fi (tips → small sticker in the Pond)
-
-1. Sign up at https://ko-fi.com, connect **PayPal and/or Stripe** in *Settings → Payments*.
-2. *Settings → API → Webhooks*: URL `https://kugo-api.<you>.workers.dev/api/webhooks/kofi`. Under **Advanced** copy the **Verification Token**, then `npx wrangler secret put KOFI_VERIFICATION_TOKEN`.
-3. Put your page URL in `config.ts` (`support` → `kofi`).
-
-### Anyone else
-
-In **/admin → Supporters** add a name, months as member (0 = one-off), and tick *thank + boost* to trigger the celebration.
-
-Preview the thank-you in demo mode: open `http://localhost:4321/?thanks=Marco`.
-
-> Tax note (Italy): this is income. Ask a commercialista whether occasional income is enough or you need a partita IVA. I'm not a tax advisor.
+Check usage anytime: Cloudflare dashboard → *Workers & Pages → kugo-api → Metrics* and *D1 → kugo → Metrics*.
 
 ## 5. Everyday tasks
 
@@ -161,7 +168,7 @@ It gets its own journey, own polls and own marker; tabs appear above the map aut
 | `BOOST_MINUTES` / `MAX_BOOST_SHARE` | `5` / `0.25` | boost per cheer / max share of a trip from cheers |
 | `SUPPORT_BOOST_MINUTES_TIP` / `_MEMBER` | `30` / `60` | boost for a new supporter (up to 50% of a trip) |
 | `SUPPORT_BOOST_WINDOW_MIN` | `10` | how long TURBO lasts on the map |
-| `START_WAIT_HOURS` | `24` | first vote's length for a new traveler |
+| `START_WAIT_HOURS` | `24` | wait in the start city, only if a traveler has no `firstDestinationId` (Kugo goes straight to Treviso) |
 | `MIN_HOP_KM` / `MAX_HOP_KM` | `20` / `120` | candidate distance range (widens automatically) |
 | `BACK_CONE_DEG` | `60` | no candidates within ±60° of the direction he came from |
 

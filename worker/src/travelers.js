@@ -6,6 +6,7 @@ export const TRAVELERS = [
     id: 'kugo',
     name: 'Kugo',
     startCityId: 3164603, // Venice (GeoNames id; search ids in /admin)
+    firstDestinationId: 3165201, // Treviso: Kugo sets off immediately. Remove to wait START_WAIT_HOURS for a first vote.
     // Optional per-traveler overrides of the [vars] in wrangler.toml, e.g.
     // walkKmh: 4.8, swimKmh: 2.5, flyKmh: 35, startWaitHours: 24
   },

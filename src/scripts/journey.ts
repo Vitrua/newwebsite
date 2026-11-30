@@ -21,7 +21,7 @@ interface Traveler {
   boosts: Boost[];
 }
 interface Boost { id: number; legId: number; kind: 'cheer' | 'supporter'; name: string | null; ms: number; windowMs: number; at: number }
-interface State { now: number; travelers: Traveler[]; turnstile: boolean }
+interface State { now: number; travelers: Traveler[]; turnstile: boolean; cheers?: Cheer[] }
 interface Cheer { id: number; traveler: string; name: string; message: string; createdAt: number }
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -44,35 +44,35 @@ const arc = (a: City, b: City, t0 = 0, t1 = 1, n = 20) => Array.from({ length: n
 
 // ───────── demo data (used until SITE.apiUrl is set) ─────────
 const VENICE: City = { id: 3164603, name: 'Venice', cc: 'IT', lat: 45.4371, lon: 12.3326, pop: 51298 };
-const PADOVA: City = { id: 3171728, name: 'Padova', cc: 'IT', lat: 45.408, lon: 11.8859, pop: 203725 };
+const TREVISO: City = { id: 3165201, name: 'Treviso', cc: 'IT', lat: 45.6667, lon: 12.2416, pop: 77604 };
 const DEMO_OPTIONS: Option[] = [
-  { city: { id: 3182297, name: 'Bassano del Grappa', cc: 'IT', lat: 45.7666, lon: 11.7274, pop: 38224 }, distanceKm: 42, bearing: 343, compass: 'N', hours: 8.8, crossing: false, modes: { walk: 42 }, votes: 4 },
-  { city: { id: 3164419, name: 'Vicenza', cc: 'IT', lat: 45.5467, lon: 11.5475, pop: 107129 }, distanceKm: 30, bearing: 299, compass: 'NW', hours: 6.3, crossing: false, modes: { walk: 30 }, votes: 3 },
-  { city: { id: 3164527, name: 'Verona', cc: 'IT', lat: 45.4299, lon: 10.9844, pop: 219103 }, distanceKm: 71, bearing: 272, compass: 'W', hours: 14.8, crossing: false, modes: { walk: 71 }, votes: 5 },
-  { city: { id: 3181928, name: 'Bologna', cc: 'IT', lat: 44.4938, lon: 11.3387, pop: 366133 }, distanceKm: 112, bearing: 203, compass: 'SW', hours: 23.3, crossing: false, modes: { walk: 112 }, votes: 6 },
-  { city: { id: 3168843, name: 'Rovigo', cc: 'IT', lat: 45.0698, lon: 11.7902, pop: 39347 }, distanceKm: 38, bearing: 192, compass: 'S', hours: 7.9, crossing: false, modes: { walk: 38 }, votes: 2 },
+  { city: { id: 3178197, name: 'Conegliano', cc: 'IT', lat: 45.8881, lon: 12.302, pop: 30765 }, distanceKm: 25, bearing: 11, compass: 'N', hours: 5.2, crossing: false, modes: { walk: 25 }, votes: 4 },
+  { city: { id: 3168429, name: 'San Donà di Piave', cc: 'IT', lat: 45.6302, lon: 12.5681, pop: 32819 }, distanceKm: 26, bearing: 99, compass: 'E', hours: 5.4, crossing: false, modes: { walk: 26 }, votes: 2 },
+  { city: { id: 3164419, name: 'Vicenza', cc: 'IT', lat: 45.5467, lon: 11.5475, pop: 107129 }, distanceKm: 56, bearing: 256, compass: 'W', hours: 11.6, crossing: false, modes: { walk: 56 }, votes: 5 },
+  { city: { id: 3182297, name: 'Bassano del Grappa', cc: 'IT', lat: 45.7666, lon: 11.7274, pop: 38224 }, distanceKm: 41, bearing: 286, compass: 'W', hours: 8.6, crossing: false, modes: { walk: 41 }, votes: 3 },
+  { city: { id: 3181913, name: 'Bolzano', cc: 'IT', lat: 46.4907, lon: 11.3398, pop: 99049 }, distanceKm: 115, bearing: 323, compass: 'NW', hours: 24, crossing: false, modes: { walk: 115 }, votes: 6 },
 ];
 function demoState(): State {
   const now = Date.now();
   let mine: number | null = null;
   let boosts: Boost[] = [];
-  let departAt = now - 1.1 * HOUR;
+  let departAt = now - 1.6 * HOUR;
   try {
     mine = Number(localStorage.getItem('demo-vote')) || null;
     boosts = JSON.parse(localStorage.getItem('demo-boosts') || '[]');
     const saved = Number(localStorage.getItem('demo-depart'));
-    if (saved && now - saved < 7 * HOUR) departAt = saved;
+    if (saved && now - saved < 5 * HOUR) departAt = saved;
     else localStorage.setItem('demo-depart', String(departAt));
   } catch {}
-  // Venice → Padova: walk out of town, swim across the lagoon, waddle the rest.
-  const km = [2.1, 3.85, 29.05];
-  const modes: Segment['mode'][] = ['walk', 'swim', 'walk'];
+  // Venice → Treviso: 26.5 km on foot.
+  const km = [26.5];
+  const modes: Segment['mode'][] = ['walk'];
   const sp = { walk: 4.8, swim: 2.5, fly: 35 };
   const hrs = km.map((k, i) => k / sp[modes[i]]);
   const total = hrs.reduce((a, b) => a + b, 0);
   let acc = 0, dacc = 0;
   const segments = km.map((k, i) => {
-    const s = { mode: modes[i], d0: dacc / 35, d1: (dacc + k) / 35, t0: acc / total, t1: (acc + hrs[i]) / total };
+    const s = { mode: modes[i], d0: dacc / 26.5, d1: (dacc + k) / 26.5, t0: acc / total, t1: (acc + hrs[i]) / total };
     acc += hrs[i]; dacc += k;
     return s;
   });
@@ -83,9 +83,9 @@ function demoState(): State {
     turnstile: false,
     travelers: [{
       id: 'kugo', name: 'Kugo', speeds: sp,
-      leg: { id: 2, from: VENICE, to: PADOVA, departAt, arriveAt: departAt + total * HOUR - boostMs, boostMs, distanceKm: 35, chosenBy: 'vote', waiting: false, segments },
+      leg: { id: 1, from: VENICE, to: TREVISO, departAt, arriveAt: departAt + total * HOUR - boostMs, boostMs, distanceKm: 26.5, chosenBy: 'start', waiting: false, segments },
       poll: { closesAt: departAt + total * HOUR - boostMs, options, totalVotes: options.reduce((a, o) => a + o.votes, 0), myVote: mine },
-      stops: [{ city: VENICE, arrivedAt: departAt - 24 * HOUR }],
+      stops: [],
       stats: { kmTravelledBefore: 0, citiesVisited: 1 },
       boosts: boosts.filter((b) => now - b.at < 15 * 60e3),
     }],
@@ -96,7 +96,7 @@ function demoState(): State {
 function demoBoost(kind: Boost['kind'], name: string | null) {
   try {
     const list: Boost[] = JSON.parse(localStorage.getItem('demo-boosts') || '[]');
-    list.push({ id: Date.now(), legId: 2, kind, name, ms: (kind === 'cheer' ? SITE.boostMinutes : 60) * 60e3, windowMs: kind === 'cheer' ? 6000 : 10 * 60e3, at: Date.now() });
+    list.push({ id: Date.now(), legId: 1, kind, name, ms: (kind === 'cheer' ? SITE.boostMinutes : 60) * 60e3, windowMs: kind === 'cheer' ? 6000 : 10 * 60e3, at: Date.now() });
     localStorage.setItem('demo-boosts', JSON.stringify(list.slice(-20)));
   } catch {}
 }
@@ -147,6 +147,7 @@ async function load() {
       if (supporter) queueMicrotask(() => thank(t.id, supporter.name));
     }
     state = s;
+    if (s.cheers) bus.dispatchEvent(new CustomEvent('state-cheers', { detail: { cheers: s.cheers, turnstile: s.turnstile } }));
     $('journey-error').hidden = true;
     render();
   } catch (e) {
@@ -267,11 +268,11 @@ function updateAnim(t: Traveler, mode: Anim) {
 let cheers: Cheer[] = [];
 bus.addEventListener('cheers', (e) => (cheers = (e as CustomEvent<Cheer[]>).detail));
 bus.addEventListener('cheer', async (e) => {
-  const c = (e as CustomEvent<Cheer>).detail;
+  const c = (e as CustomEvent<Cheer & { own?: boolean }>).detail;
   const t = state?.travelers.find((x) => x.id === c.traveler) ?? sel();
   if (!t) return;
   if (DEMO) demoBoost('cheer', c.name);
-  await load(); // picks up the new boost → speed-up animation
+  if (c.own || DEMO) await load(); // your own cheer: fetch the new boost now (others arrive with the regular refresh)
   say(t.id, `<b>${escapeHtml(c.name)}:</b>${escapeHtml(c.message)}`, 7000);
 });
 function randomBubble() {
@@ -556,8 +557,25 @@ function boot() {
     }
   });
   setInterval(tick, 1000);
-  setInterval(() => !document.hidden && load(), DEMO ? 600000 : 45000);
-  document.addEventListener('visibilitychange', () => !document.hidden && load());
+  // Refresh: every 60 s while someone is looking, every 5 min if they've been idle for 5 min, never in a hidden tab.
+  // This keeps the API far inside Cloudflare's free daily limits.
+  let lastActive = Date.now();
+  let lastLoad = Date.now();
+  for (const ev of ['pointermove', 'keydown', 'scroll', 'touchstart']) addEventListener(ev, () => (lastActive = Date.now()), { passive: true });
+  setInterval(() => {
+    if (DEMO || document.hidden) return;
+    const idle = Date.now() - lastActive > 5 * 60e3;
+    if (Date.now() - lastLoad >= (idle ? 300e3 : 60e3)) {
+      lastLoad = Date.now();
+      load();
+    }
+  }, 5000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && Date.now() - lastLoad > 20e3) {
+      lastLoad = Date.now();
+      load();
+    }
+  });
   setTimeout(randomBubble, 6000);
 }
 
