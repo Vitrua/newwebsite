@@ -449,6 +449,38 @@ function fitOptions() {
   map.fitBounds(L.latLngBounds(pts).pad(0.15), { maxZoom: 10 });
 }
 
+/**
+ * Turn Kugo the way he is going right now: look ~300 m behind and ahead on his route, measure the direction
+ * on screen, face left or right, and lean towards it (a little when walking, more when flying).
+ */
+const lastTilt = new Map<string, string>();
+function orient(t: Traveler, w: ReturnType<typeof where>, to: City) {
+  const el = markerEl(t.id);
+  if (!el) return;
+  let tilt = 0, flip = false;
+  if (!t.leg.waiting) {
+    const step = Math.min(0.02, Math.max(0.0005, 0.3 / Math.max(0.3, t.leg.distanceKm)));
+    const a = map.latLngToLayerPoint(legPoint(t, Math.max(0, w.d - step)));
+    const b = map.latLngToLayerPoint(legPoint(t, Math.min(1, w.d + step)));
+    let dx = b.x - a.x, dy = b.y - a.y;
+    if (Math.hypot(dx, dy) < 0.5) {
+      // too close to tell on screen (zoomed far out): head for the destination
+      const p = map.latLngToLayerPoint(w.pos), q = map.latLngToLayerPoint([to.lat, to.lon]);
+      dx = q.x - p.x;
+      dy = q.y - p.y;
+    }
+    flip = dx < 0;
+    let deg = (Math.atan2(dy, Math.abs(dx)) * 180) / Math.PI; // 0 = straight ahead, + = downhill on screen
+    const max = w.mode === 'fly' ? 50 : 30;
+    tilt = Math.round(Math.max(-max, Math.min(max, deg)));
+  }
+  const key = `${flip}|${tilt}`;
+  if (lastTilt.get(t.id) === key) return;
+  lastTilt.set(t.id, key);
+  el.classList.toggle('flip', flip);
+  el.style.setProperty('--tilt', `${tilt}deg`);
+}
+
 function drawLive() {
   for (const t of state!.travelers) {
     const l = layersFor(t);
@@ -457,10 +489,7 @@ function drawLive() {
     l.done.setLatLngs(t.leg.waiting ? [] : legLine(t, 0, w.d));
     l.todo.setLatLngs(t.leg.waiting ? [] : legLine(t, w.d, 1));
     l.marker.setLatLng(w.pos);
-    // face the way he is walking right now (streets bend), falling back to the destination
-    const ahead = t.leg.waiting ? null : legPoint(t, Math.min(1, w.d + 0.01));
-    const dx = ahead ? ahead[1] - w.pos[1] : 0;
-    markerEl(t.id)?.classList.toggle('flip', !t.leg.waiting && (Math.abs(dx) > 1e-6 ? dx < 0 : dl.to.lon < w.pos[1] - 1e-6));
+    orient(t, w, dl.to);
     markerEl(t.id)?.classList.toggle('turbo', Boolean(turbo(t)));
     updateAnim(t, w.mode);
     if (follow && t.id === selected) map.panTo(w.pos, { animate: false });

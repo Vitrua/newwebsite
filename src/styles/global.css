@@ -205,7 +205,8 @@ label.lbl { font: .9rem var(--ui); display: block; margin: .5rem 0 .2rem; }
 .leaflet-bar { border: 0 !important; border-radius: 0 !important; }
 .traveler-marker { background: none !important; border: 0 !important; }
 .traveler-marker .sprite { --size: 64px; cursor: pointer; filter: drop-shadow(2px 3px 0 rgba(43, 29, 20, .25)); }
-.traveler-marker.flip .sprite { transform: scaleX(-1); }
+.traveler-marker .sprite { transform: rotate(var(--tilt, 0deg)); transition: transform .5s ease-out; transform-origin: 50% 60%; }
+.traveler-marker.flip .sprite { transform: scaleX(-1) rotate(var(--tilt, 0deg)); }
 .traveler-marker .bubble {
   position: absolute; bottom: 64px; left: 50%; transform: translateX(-50%) scale(.9); transform-origin: bottom center;
   width: max-content; max-width: 230px; font: 1rem/1.2 var(--hand); color: var(--ink); background: #fff; padding: 5px 10px;
