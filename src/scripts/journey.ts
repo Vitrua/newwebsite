@@ -544,12 +544,31 @@ function headingAt(t: Traveler, d: number) {
   return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
 }
 
+/**
+ * The real route behind Kugo, for the cam's road: [metres behind him, metres to his right] at a few distances,
+ * measured in his own direction of walking. Stops at the start of the leg.
+ */
+function trailBehind(t: Traveler, d: number): [number, number][] {
+  const h = rad(headingAt(t, d));
+  const [lat0, lon0] = legPoint(t, d);
+  const fx = Math.sin(h), fy = Math.cos(h);
+  const out: [number, number][] = [];
+  for (const s of [0, 40, 90, 150, 230, 330, 460, 620, 820, 1060, 1350, 1700, 2100, 2600]) {
+    const f = d - s / (t.leg.distanceKm * 1000);
+    if (f < 0) break;
+    const [la, lo] = legPoint(t, f);
+    const dx = (lo - lon0) * 111320 * Math.cos(rad(lat0)), dy = (la - lat0) * 110540;
+    out.push([-(dx * fx + dy * fy), dx * fy - dy * fx]);
+  }
+  return out;
+}
+
 function tick() {
   const t = sel();
   if (!t) return;
   const at = now();
   const w = where(t, at);
-  bus.dispatchEvent(new CustomEvent('cam', { detail: { t, d: w.d, mode: w.mode, pos: w.pos, turbo: Boolean(turbo(t)), at, heading: t.leg.waiting ? null : headingAt(t, w.d) } }));
+  bus.dispatchEvent(new CustomEvent('cam', { detail: { t, d: w.d, mode: w.mode, pos: w.pos, turbo: Boolean(turbo(t)), at, heading: t.leg.waiting ? null : headingAt(t, w.d), trail: t.leg.waiting ? null : trailBehind(t, w.d) } }));
   const left = t.leg.arriveAt - at;
   const p = t.leg.waiting ? Math.min(1, (at - t.leg.departAt) / (t.leg.arriveAt - t.leg.departAt)) : w.d;
   $('progress-bar').style.width = `${Math.max(0, p) * 100}%`;

@@ -24,6 +24,17 @@ export function sunTimes(t: number, lat: number, lon: number) {
   return { rise: noon - half, set: noon + half, noon, polar: null };
 }
 
+/**
+ * Compass direction (degrees from north) of something crossing the sky, at fraction f (0 = rising, 1 = setting)
+ * of its arc, for a body with declination `dec` seen from latitude `lat`. North of the tropics it passes south.
+ */
+export function arcAzimuth(f: number, dec: number, lat: number) {
+  const c = Math.sin(rad(dec)) / Math.max(0.05, Math.cos(rad(lat)));
+  const rise = deg(Math.acos(Math.max(-1, Math.min(1, c)))); // azimuth of rising, east side
+  const viaSouth = lat > dec;
+  return viaSouth ? rise + f * (360 - 2 * rise) : (rise - f * 2 * rise + 360) % 360;
+}
+
 /** Highest angle of the sun above the horizon today (degrees). */
 export const sunNoonElevation = (t: number, lat: number) => Math.max(2, 90 - Math.abs(lat - sunDeclination(t)));
 
@@ -47,10 +58,10 @@ export function moonArc(t: number, lat: number, lon: number) {
     const f = (t - (transit - halfUp)) / (2 * halfUp);
     if (f > 0 && f < 1) {
       const dec = sunDeclination(t) * Math.cos(2 * Math.PI * p); // full moon sits opposite the sun
-      return { f, elev: Math.max(4, 90 - Math.abs(lat - dec)), phase: p };
+      return { f, elev: Math.max(4, 90 - Math.abs(lat - dec)), phase: p, dec };
     }
   }
-  return { f: null, elev: 0, phase: p };
+  return { f: null, elev: 0, phase: p, dec: 0 };
 }
 
 // ───────── festivities ─────────

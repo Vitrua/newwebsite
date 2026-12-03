@@ -4,7 +4,7 @@
 import { RIG } from '../data/kugo-rig';
 import { CACTUS_LANDS, CAMEL_LANDS, COUNTRY, DESERT, DOODLES, FLAG, doodleSvg, waxFilter } from './cam-doodles';
 import { DEMO, bus, countryName } from './common';
-import { type Fest, type Particles, festivities, moonArc, sunNoonElevation, sunTimes } from './cam-calendar';
+import { type Fest, type Particles, arcAzimuth, festivities, moonArc, sunDeclination, sunNoonElevation, sunTimes } from './cam-calendar';
 
 // ───────── types coming from the map script ─────────
 interface City { id: number; name: string; cc: string; lat: number; lon: number; pop: number }
@@ -20,7 +20,7 @@ interface CamTraveler {
 /** From the server: Köppen climate kind, sea within ~6 km, lake or big river within ~5 km. */
 export interface Terrain { climate: string; coast: boolean; water: boolean; seaDir?: number | null; waterDir?: number | null }
 /** heading = compass bearing Kugo is walking towards right now (from his route). */
-export interface CamTick { t: CamTraveler; d: number; mode: string; pos: [number, number]; turbo: boolean; at: number; heading?: number | null }
+export interface CamTick { t: CamTraveler; d: number; mode: string; pos: [number, number]; turbo: boolean; at: number; heading?: number | null; trail?: [number, number][] | null }
 
 // ───────── scene geometry (logical pixels) ─────────
 const W = 360, H = 240, CX = W / 2;
@@ -315,7 +315,183 @@ function backdropSvg(e: Env): string {
     default:
       parts.push(`<path d="${wave(hor + 2, 22, 5, 1.3)}" fill="#bcdf92" ${stroke}/>`, lm(), `<path d="${wave(hor + 6, 12, 6, 4.1)}" fill="#a5d07a" ${stroke}/>`, road('#e8d3a6'));
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W * 2}" height="${H * 2}"><defs>${waxFilter(11, 1.4)}</defs><g filter="url(#wax)">${parts.join('')}</g></svg>`;
+  const body = parts.join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W * 2}" height="${H * 2}"><defs>${waxFilter(11, 1.4)}<filter id="wob"><feTurbulence type="fractalNoise" baseFrequency=".08" numOctaves="2" seed="11" result="w"/><feDisplacementMap in="SourceGraphic" in2="w" scale="1.4" xChannelSelector="R" yChannelSelector="G"/></filter></defs><g filter="url(#wob)">${body}</g><g filter="url(#wax)">${body}</g></svg>`;
+}
+
+// ───────── far panorama (pans as Kugo turns) + ground, road, water drawn live ─────────
+// The far landscape is one wide picture covering all 360°: when Kugo's direction changes it slides sideways.
+// Ground, road (which bends with his route), fields and water are drawn every frame on the canvas.
+const PANW = 1080; // panorama width = 360°, so 3 px per degree
+const LAND = new Set<Biome>(['city', 'country', 'farmland', 'mediterranean', 'forest', 'mountain', 'snow', 'tundra', 'desert', 'rocky', 'savanna', 'rainforest', 'tropical', 'beach', 'lake']);
+const GROUND: Partial<Record<Biome, string>> = {
+  city: '#d9d2c4', country: '#a5d07a', farmland: '#c7df8a', mediterranean: '#c4d98a', forest: '#8cc06a', mountain: '#a7c98a', snow: '#f6f9fc',
+  tundra: '#bcc7a2', desert: '#f4dcaa', rocky: '#e7c19a', savanna: '#e6d07c', rainforest: '#6fae55', tropical: '#a9d97e', beach: '#f3dfae', lake: '#a9d27e',
+};
+const ROAD: Partial<Record<Biome, string>> = {
+  city: '#a9a49b', country: '#e8d3a6', farmland: '#e8d3a6', mediterranean: '#ecd8ae', forest: '#d9c49a', mountain: '#d8c9a8', snow: '#dbe3ec',
+  tundra: '#d6d0bd', desert: '#e3c48e', rocky: '#dcb084', savanna: '#d9b27a', rainforest: '#c9a06a', tropical: '#efd9a6', beach: '#ead1a0', lake: '#e3d3a6',
+};
+
+/** A wavy ridge that repeats exactly every PANW pixels; returns its path and its height at any x. */
+function ridge(base: number, amp: number, c1: number, c2: number, seed: number, bottom: number) {
+  const y = (x: number) => base - amp * (0.55 + 0.45 * Math.sin((2 * Math.PI * c1 * x) / PANW + seed)) - amp * 0.35 * Math.sin((2 * Math.PI * c2 * x) / PANW + seed * 1.7);
+  let top = '';
+  for (let x = 0; x <= PANW; x += 12) top += `${x ? ' L' : 'M'}${x} ${y(x).toFixed(1)}`;
+  // the fill goes down to the bottom; only the top edge gets an outline (no lines where it meets the ground)
+  return { d: `M0 ${bottom} L${top.slice(1)} L${PANW} ${bottom}Z`, top, y };
+}
+/** Bottom of a landmark sits just below the ridge in front of it, so it never floats. */
+function grounded(name: string, x: number, size: number, front: (x: number) => number) {
+  let base = 0;
+  for (let dx = -size * 0.35; dx <= size * 0.35; dx += 4) base = Math.max(base, front(x + dx));
+  return `<svg x="${x - size / 2}" y="${base + 5 - size * (102 / 108)}" width="${size}" height="${size}" viewBox="-4 -4 108 108">${DOODLES[name] ?? ''}</svg>`;
+}
+
+/** Ground colour, shared by the panorama's nearest hills and the ground drawn live, so they blend. */
+function groundOf(e: Env) {
+  if (e.biome === 'rocky') return e.climate !== 'steppe' || CACTUS_LANDS.has(e.cc) ? '#e7c19a' : '#d8cba2';
+  if (e.biome === 'beach') return WARM.has(e.climate) ? '#f3dfae' : '#d9d2bc';
+  return GROUND[e.biome] ?? '#a5d07a';
+}
+const PANO_BOTTOM = 40; // the panorama reaches this far below the horizon; the live ground fades in over it
+const hill = (r: { d: string; top: string }, col: string) => `<path d="${r.d}" fill="${col}"/><path d="${r.top}" fill="none" ${stroke}/>`;
+
+function panoramaSvg(e: Env): string {
+  const hor = e.hor, bottom = hor + PANO_BOTTOM;
+  const look = COUNTRY[e.cc];
+  const out: string[] = [];
+  const st = stroke;
+  const seed = (e.near.id % 7) + 1;
+  // things on the horizon, three times round the panorama (one is always roughly in view)
+  const marks = (front: (x: number) => number, big = false) => {
+    let s = '';
+    for (let i = 0; i < 3; i++) {
+      if (look?.extra) s += grounded(look.extra, 250 + i * 360, big ? 90 : 80, front);
+      if (look?.landmark) s += grounded(look.landmark, 110 + i * 360, big ? 84 : 64, front);
+    }
+    return s;
+  };
+  const near = (col: string, amp = 10) => ridge(hor + 9, amp, 8, 5, seed * 0.7, bottom);
+  const nearPath = (r: ReturnType<typeof ridge>, _col: string) => hill(r, groundOf(e));
+  const g = groundOf(e);
+  switch (e.biome) {
+    case 'city': {
+      let sky = '';
+      for (let i = 0; i < 48; i++) {
+        const x = (i / 48) * PANW, w = 18 + ((i * 37 + seed) % 16), h = 26 + ((i * 53 + seed * 3) % (e.near.pop > 1e6 ? 70 : 40));
+        if (x + w > PANW) continue;
+        sky += `<rect x="${x}" y="${hor - h}" width="${w}" height="${h + 14}" fill="${i % 2 ? '#c9d3dc' : '#d7cfc2'}" ${st}/>`;
+        for (let wy = hor - h + 6; wy < hor - 6; wy += 9) sky += `<rect x="${x + 4}" y="${wy}" width="4" height="4" fill="#fff3b0"/><rect x="${x + w - 9}" y="${wy}" width="4" height="4" fill="#fff3b0"/>`;
+      }
+      const flat = (x: number) => hor + 4;
+      out.push(sky, marks(flat, true), `<rect x="0" y="${hor + 4}" width="${PANW}" height="${bottom - hor}" fill="${g}"/>`);
+      break;
+    }
+    case 'mountain': {
+      let d = `M0 ${bottom}`;
+      const peaks: number[][] = [];
+      for (let i = 0; i <= 12; i++) {
+        const x = (i / 12) * PANW, y = hor - (i % 2 ? 30 + ((i * 23) % 30) : 70 + ((i * 37) % 45));
+        d += ` L${x} ${i === 12 ? peaks[0][1] : y}`;
+        if (i % 2 === 0 && i < 12) peaks.push([x, y]);
+      }
+      out.push(`<path d="${d} L${PANW} ${bottom}Z" fill="#9fb2c8"/><path d="${d.replace(`M0 ${bottom} L`, 'M')}" fill="none" ${st}/>`);
+      for (const [x, y] of peaks) out.push(`<path d="M${x} ${y}L${x + 14} ${y + 20}L${x + 4} ${y + 15}L${x - 6} ${y + 22}L${x - 14} ${y + 20}Z" fill="#fff" ${st}/>`);
+      const r = near(g, 12);
+      out.push(nearPath(r, g));
+      break;
+    }
+    case 'forest': {
+      const far = ridge(hor + 2, 14, 4, 7, seed, bottom);
+      let trees = '';
+      for (let x = 6; x < PANW; x += 15) { const y = far.y(x), h = 18 + ((x * 7) % 12); trees += `<path d="M${x} ${y - h}L${x + 8} ${y + 3}H${x - 8}Z" fill="#6f9f63" stroke="#6b3d1c" stroke-width="1.6" stroke-linejoin="round"/>`; }
+      const r = near(g, 8);
+      out.push(hill(far, "#8fbf74"), trees, marks(r.y), nearPath(r, g));
+      break;
+    }
+    case 'mediterranean': {
+      const far = ridge(hor + 2, 26, 3, 5, seed, bottom);
+      let cy = '';
+      for (let i = 0; i < 26; i++) { const x = 20 + i * 41 + ((i * 13) % 11), y = far.y(x) + 3, h = 22 + ((i * 7) % 10); if (x > PANW - 8) continue; cy += `<path d="M${x} ${y - h}Q${x + 6} ${y - h / 2} ${x + 4} ${y}H${x - 4}Q${x - 6} ${y - h / 2} ${x} ${y - h}Z" fill="#5f8a4c" stroke="#6b3d1c" stroke-width="1.4"/>`; }
+      const r = near(g, 10);
+      out.push(hill(far, "#cfdc94"), cy, marks(r.y), nearPath(r, g));
+      break;
+    }
+    case 'farmland': {
+      const far = ridge(hor + 3, 7, 9, 4, seed, bottom);
+      let row = '';
+      for (let x = 6; x < PANW; x += 17) row += `<circle cx="${x}" cy="${far.y(x) - 6 - ((x * 7) % 5)}" r="${6 + ((x * 5) % 4)}" fill="#7fb35f" stroke="#6b3d1c" stroke-width="1.4"/>`;
+      out.push(row, hill(far, "#bcdf92"), marks(far.y));
+      break;
+    }
+    case 'savanna': {
+      const far = ridge(hor + 4, 5, 6, 3, seed, bottom);
+      let trees = '';
+      for (let x = 30; x < PANW; x += 70 + ((x * 13) % 40)) { const y = far.y(x); trees += `<path d="M${x} ${y}V${y - 10}" stroke="#6b3d1c" stroke-width="1.6"/><path d="M${x - 14} ${y - 10}Q${x} ${y - 20} ${x + 14} ${y - 10}Z" fill="#8fae5a" stroke="#6b3d1c" stroke-width="1.4"/>`; }
+      out.push(`<path d="M300 ${hor + 4}L342 ${hor - 30}L362 ${hor - 36}L410 ${hor + 4}Z" fill="#b7aec9" ${st}/><path d="M342 ${hor - 30}L362 ${hor - 36}L370 ${hor - 26}L352 ${hor - 24}Z" fill="#fff" ${st}/>`, hill(far, g), trees, marks(far.y));
+      break;
+    }
+    case 'rainforest': {
+      let canopy = `<rect x="0" y="${hor - 18}" width="${PANW}" height="${bottom - hor + 18}" fill="#4f8a45"/>`;
+      for (let i = 0; i < 45; i++) { const x = i * 24, r = 16 + ((i * 7) % 8); canopy += `<circle cx="${x}" cy="${hor - 14 - ((i * 11) % 9)}" r="${r}" fill="${i % 2 ? '#4f9a4a' : '#5fae55'}" stroke="#6b3d1c" stroke-width="1.6"/>`; }
+      const r = near(g, 6);
+      out.push(canopy, marks(r.y), nearPath(r, g));
+      break;
+    }
+    case 'rocky': {
+      const red = e.climate !== 'steppe' || CACTUS_LANDS.has(e.cc);
+      const c1 = red ? '#d98c5a' : '#c9b08a', c2 = red ? '#c9764a' : '#b89d78';
+      let mesas = '';
+      for (let i = 0; i < 6; i++) {
+        const x = 30 + i * 180 + ((i * 37) % 40), w = 50 + ((i * 29) % 50), h = 22 + ((i * 17) % 34);
+        mesas += `<path d="M${x} ${hor + 6}V${hor - h}H${x + w}V${hor - h + 8}H${x + w + 14}V${hor + 6}Z" fill="${i % 2 ? c2 : c1}" ${st}/><path d="M${x} ${hor - h + 12}H${x + w}M${x} ${hor - h / 2 + 6}H${x + w + 14}" stroke="${c2}" stroke-width="3"/>`;
+      }
+      const r = near(g, 6);
+      out.push(mesas, marks(r.y), nearPath(r, red ? '#e7c19a' : '#d8cba2'));
+      break;
+    }
+    case 'beach': {
+      const r = near(g, 6);
+      out.push(hill(ridge(hor + 4, 10, 5, 3, seed, bottom), WARM.has(e.climate) ? '#f0d29a' : '#c9c2ad'), marks(r.y), nearPath(r, WARM.has(e.climate) ? g : '#d9d2bc'));
+      break;
+    }
+    default: {
+      // country, lake, snow, tundra, desert, tropical
+      const pal: Record<string, [string, string]> = {
+        snow: ['#e3ecf5', '#f6f9fc'], tundra: ['#e6ecef', '#bcc7a2'], desert: ['#efcf94', '#f4dcaa'], tropical: ['#9fd27a', '#a9d97e'],
+        lake: ['#b5d78e', '#a9d27e'], country: ['#bcdf92', '#a5d07a'],
+      };
+      const [cf, cn] = pal[e.biome] ?? pal.country;
+      const far = ridge(hor + 2, e.biome === 'desert' ? 22 : e.biome === 'snow' ? 26 : 22, 4, 7, seed, bottom);
+      const r = near(cn, 12);
+      out.push(hill(far, cf), marks(r.y), nearPath(r, cn));
+    }
+  }
+  const body = out.join('');
+  // a solid copy underneath (only wobbly), the textured one on top: the grain never lets the sky shine through
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PANW} ${bottom}" width="${PANW * 2}" height="${bottom * 2}"><defs>${waxFilter(11, 1.4)}<filter id="wob" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".08" numOctaves="2" seed="11" result="w"/><feDisplacementMap in="SourceGraphic" in2="w" scale="1.4" xChannelSelector="R" yChannelSelector="G"/></filter></defs><g filter="url(#wob)">${body}</g><g filter="url(#wax)">${body}</g></svg>`;
+}
+
+/** A colour as it looks at night / at sunset (the same mix the pictures get in shade()). */
+function tint(hex: string, dark: number, warm: number) {
+  let c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  c = mix(c, [255, 140, 70], warm * 0.22);
+  c = mix(c, [22, 30, 74], dark * 0.58);
+  return rgb(c);
+}
+let grainCanvas: HTMLCanvasElement | null = null;
+/** A little speckle texture for the ground, made once. */
+function grain(): HTMLCanvasElement {
+  if (grainCanvas) return grainCanvas;
+  const c = document.createElement('canvas');
+  c.width = c.height = 96;
+  const g = c.getContext('2d')!;
+  for (let i = 0; i < 700; i++) {
+    g.fillStyle = Math.random() < 0.5 ? 'rgba(80,50,20,.10)' : 'rgba(255,255,255,.16)';
+    g.fillRect(Math.random() * 96, Math.random() * 96, 1 + Math.random() * 1.5, 1 + Math.random() * 1.5);
+  }
+  return (grainCanvas = c);
 }
 
 // ───────── moving things ─────────
@@ -650,6 +826,12 @@ class Cam {
   env: Env | null = null;
   tickData: CamTick | null = null;
   backdropKey = '';
+  viewDir = 0;
+  /** Where the far landscape is centred: his direction, swung towards where the road disappears. */
+  look = 0;
+  viewTarget = 0;
+  trail: [number, number][] | null = null;
+  trailShown: [number, number][] = [];
   backdrop: HTMLImageElement | null = null;
   props: Prop[] = [];
   dashes: number[] = [];
@@ -734,9 +916,13 @@ class Cam {
       this.props = [];
       this.seedProps(e);
     }
-    const key = `${e.biome}|${e.cc}|${e.near.id}|${e.waterSide}`;
+    // which way the camera looks (back along the road) and how much the road bends behind him
+    if (k.heading != null) this.viewTarget = (k.heading + 180) % 360;
+    this.trail = e.waiting ? null : k.trail ?? null;
+    const pano = LAND.has(e.biome);
+    const key = pano ? `pano:${e.biome}|${e.cc}|${e.near.id}` : `${e.biome}|${e.cc}|${e.near.id}|${e.waterSide}`;
     if (key !== this.backdropKey) {
-      const im = svgImage(`bg:${key}`, backdropSvg(e));
+      const im = svgImage(`bg:${key}`, pano ? panoramaSvg(e) : backdropSvg(e));
       if (im) {
         this.backdrop = im;
         this.backdropKey = key;
@@ -940,6 +1126,12 @@ class Cam {
     this.stage.classList.toggle('paused', !run);
   }
 
+  /** Screen x of a compass direction (3 px per degree, like the panorama), or null if out of view. */
+  skyX(az: number) {
+    const diff = ((((az - this.look) % 360) + 540) % 360) - 180;
+    return Math.abs(diff) > 75 ? null : CX + diff * (PANW / 360);
+  }
+
   /** Sun and moon at their real height: rising at sunrise / moonrise on the left, setting on the right. */
   drawSunMoon(g: CanvasRenderingContext2D, e: Env, skyCol: string) {
     const span = e.hor - 24; // pixels from the horizon to the top of the sky
@@ -950,7 +1142,10 @@ class Cam {
       if (e.polar === 'day') f = 0.5 + 0.35 * Math.sin(((e.at % 86400e3) / 86400e3) * 2 * Math.PI);
       else if (e.rise != null && e.set != null && e.at > e.rise - 20 * 60e3 && e.at < e.set + 20 * 60e3) f = (e.at - e.rise) / (e.set - e.rise);
       if (f != null) {
-        const x = 24 + clamp(f, -0.05, 1.05) * (W - 48), y = yOf(Math.sin(Math.PI * clamp(f)) * sunNoonElevation(e.at, e.lat));
+        // left/right by its real compass direction, seen from where the camera looks
+        const x = this.skyX(arcAzimuth(clamp(f), sunDeclination(e.at), e.lat));
+        const y = yOf(Math.sin(Math.PI * clamp(f)) * sunNoonElevation(e.at, e.lat));
+        if (x != null) {
         g.beginPath();
         g.arc(x, y, 13, 0, Math.PI * 2);
         g.fillStyle = e.warm > 0.3 ? '#f7a35b' : '#f9d65c';
@@ -958,6 +1153,7 @@ class Cam {
         g.lineWidth = 2;
         g.strokeStyle = '#e9a13b';
         g.stroke();
+        }
       }
     }
     // moon, with its real phase (faint in daylight)
@@ -965,7 +1161,9 @@ class Cam {
     if (m.f == null) return;
     const illum = (1 - Math.cos(2 * Math.PI * m.phase)) / 2;
     if (illum < 0.03) return; // new moon: nothing to see
-    const x = 24 + m.f * (W - 48), y = yOf(Math.sin(Math.PI * m.f) * m.elev), r = 11;
+    const mx = this.skyX(arcAzimuth(m.f, m.dec, e.lat));
+    if (mx == null) return;
+    const x = mx, y = yOf(Math.sin(Math.PI * m.f) * m.elev), r = 11;
     g.save();
     g.globalAlpha = e.dark > 0.5 ? 1 : 0.35 + e.dark * 0.6;
     g.translate(x, y);
@@ -1123,10 +1321,103 @@ class Cam {
       }
       this.birds = this.birds.filter((b) => b.x < W + 20);
     }
-    // backdrop
-    if (this.backdrop) g.drawImage(shade(`bg:${this.backdropKey}`, this.backdrop, dk, wm), 0, 0, W, H);
     const v = this.speed(e);
     const proj = (z: number) => ({ y: hor + (H - hor) / z, s: 1 / z });
+    // smooth turning: the panorama slides, the road bends
+    const turnBy = ((((this.viewTarget - this.viewDir) % 360) + 540) % 360) - 180;
+    this.viewDir = (this.viewDir + turnBy * Math.min(1, dt * 1.2) + 360) % 360;
+    // the road behind follows his real route (eased, so it never jumps)
+    const wantTr = this.trail ?? [];
+    if (this.trailShown.length !== wantTr.length) this.trailShown = wantTr.map((p) => [...p] as [number, number]);
+    else {
+      const k = Math.min(1, dt * 2);
+      this.trailShown.forEach((p, i) => {
+        p[0] += (wantTr[i][0] - p[0]) * k;
+        p[1] += (wantTr[i][1] - p[1]) * k;
+      });
+    }
+    const pano = this.backdropKey.startsWith('pano:');
+    /** Centre of the road at depth z: depth ↔ metres behind Kugo, sideways offset from his real route. */
+    const tr = this.trailShown;
+    const cx = (z: number) => {
+      if (tr.length < 2 || z <= 1) return CX;
+      const sBack = (z - 1) * 40;
+      let i = 1;
+      while (i < tr.length - 1 && tr[i][0] < sBack) i++;
+      const [b0, l0] = tr[i - 1], [b1, l1] = tr[i];
+      const lat = b1 > b0 ? l0 + ((l1 - l0) * (sBack - b0)) / (b1 - b0) : l1; // keeps going straight past the last point
+      // his right is our left (he walks towards us); squeeze big offsets so the road stays in the picture
+      return CX - 170 * Math.tanh(((lat * 18) / z) / 170);
+    };
+    // the far landscape swings with the road: whatever was behind the road's end stays behind it
+    this.look = (this.viewDir - (cx(ZFAR) - CX) / (PANW / 360) + 360) % 360;
+    if (this.backdrop && pano) {
+      // the far landscape, one wide picture for all directions
+      const img = shade(`bg:${this.backdropKey}`, this.backdrop, dk, wm);
+      const ph = (this.backdrop.height / 2);
+      const off = ((((CX - this.look * (PANW / 360)) % PANW) + PANW) % PANW) - PANW;
+      for (let x = off; x < W; x += PANW) g.drawImage(img, x, 0, PANW, ph);
+      // ground: the same colour as the panorama's nearest hills, fading in over their lower part
+      const top = hor + PANO_BOTTOM - 20, full = hor + PANO_BOTTOM - 4;
+      const gc = tint(groundOf(e), dk, wm);
+      const fade = g.createLinearGradient(0, top, 0, full);
+      fade.addColorStop(0, gc.replace('rgb', 'rgba').replace(')', ',0)'));
+      fade.addColorStop(1, gc);
+      g.fillStyle = fade;
+      g.fillRect(0, top, W, H - top);
+      g.globalAlpha = 0.8;
+      g.fillStyle = g.createPattern(grain(), 'repeat')!;
+      g.fillRect(0, full, W, H - full);
+      g.globalAlpha = 1;
+      const zs = [0.55, 0.7, 0.85, 1, 1.2, 1.45, 1.8, 2.2, 2.8, 3.5, 4.5, 6, 8, 11, 16, 26, 60];
+      const edge = (side: number, lat: number) => zs.map((z) => [cx(z) + side * lat / z, proj(z).y] as [number, number]);
+      const poly = (pts: [number, number][], fill: string, line = 0) => {
+        g.beginPath();
+        pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+        g.closePath();
+        g.fillStyle = tint(fill, dk, wm);
+        g.fill();
+        if (line) {
+          g.lineWidth = line;
+          g.strokeStyle = '#6b3d1c';
+          g.stroke();
+        }
+      };
+      // fields in rows that follow the road
+      if (e.biome === 'farmland') {
+        const cols = ['#e9d68a', '#b9d77e', '#d8c08a', '#a9cf74', '#efe0a0'];
+        const lats = [150, 250, 380, 560, 820, 1200, 2200];
+        for (const side of [-1, 1])
+          for (let i = 0; i < lats.length - 1; i++) poly([...edge(side, lats[i]), ...edge(side, lats[i + 1]).reverse()], cols[(i + (side > 0 ? 2 : 0)) % 5], 1.1);
+      }
+      // the sea or the lake on one side of the road
+      if (e.biome === 'beach' || e.biome === 'lake') {
+        const ws = e.waterSide, sx = ws < 0 ? -10 : W + 10;
+        const shore = edge(ws, 172);
+        poly([[sx, hor], ...shore.slice().reverse(), [sx, H + 30]], e.biome === 'beach' ? '#6fbde3' : '#7cc0dc', 2);
+        if (e.biome === 'beach') {
+          g.strokeStyle = '#4f8fbf';
+          g.lineWidth = 2;
+          g.beginPath();
+          g.moveTo(sx, hor);
+          g.lineTo(shore[shore.length - 1][0], hor);
+          g.stroke();
+        }
+        this.waveT += dt * 0.6;
+        g.strokeStyle = 'rgba(255,255,255,.95)';
+        for (let i = 0; i < 8; i++) {
+          const z = 0.9 + ((i * 1.7 + this.waveT) % 13);
+          const y = proj(z).y, x = cx(z) + ws * (172 / z + 6 / z), w = 16 / z + 3;
+          g.lineWidth = Math.max(0.8, 3 / z);
+          g.beginPath();
+          g.moveTo(x - w, y);
+          g.quadraticCurveTo(x, y - w * 0.4, x + w, y);
+          g.stroke();
+        }
+      }
+      // the road
+      poly([...edge(-1, 150), ...edge(1, 150).reverse()], ROAD[e.biome] ?? '#e8d3a6', 2.2);
+    } else if (this.backdrop) g.drawImage(shade(`bg:${this.backdropKey}`, this.backdrop, dk, wm), 0, 0, W, H);
     // road dashes / water ripples
     if (e.biome === 'sea') {
       this.waveT += dt * v;
@@ -1154,8 +1445,8 @@ class Cam {
         const a = proj(z + 0.5), b = proj(z);
         g.lineWidth = Math.max(0.6, 5 * b.s);
         g.beginPath();
-        g.moveTo(CX, a.y);
-        g.lineTo(CX, b.y);
+        g.moveTo(cx(z + 0.5), a.y);
+        g.lineTo(cx(z), b.y);
         g.stroke();
       }
     }
@@ -1188,7 +1479,7 @@ class Cam {
       if (!im) continue;
       const s = 1 / p.z;
       const size = p.size * s;
-      const x = CX + p.side * p.lx * s - size / 2;
+      const x = (e.biome === 'sky' ? CX : cx(p.z)) + p.side * p.lx * s - size / 2;
       const y = e.biome === 'sky' ? hor - 40 + (p.ly ?? 0) * s - size / 2 : hor + (H - hor) * s - size * 0.97;
       const fade = clamp((ZFAR - p.z) / 3);
       g.globalAlpha = fade;
