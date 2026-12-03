@@ -480,6 +480,17 @@ function tint(hex: string, dark: number, warm: number) {
   c = mix(c, [22, 30, 74], dark * 0.58);
   return rgb(c);
 }
+let layerCtx: CanvasRenderingContext2D | null = null;
+/** A spare drawing layer the size of the cam, reused every frame. */
+function layer(w: number, h: number): CanvasRenderingContext2D {
+  if (!layerCtx || layerCtx.canvas.width !== w || layerCtx.canvas.height !== h) {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    layerCtx = c.getContext('2d')!;
+  }
+  return layerCtx;
+}
 let grainCanvas: HTMLCanvasElement | null = null;
 /** A little speckle texture for the ground, made once. */
 function grain(): HTMLCanvasElement {
@@ -1284,7 +1295,7 @@ class Cam {
   draw(dt: number) {
     const e = this.env;
     if (!e) return;
-    const g = this.bctx;
+    let g = this.bctx;
     const hor = e.hor;
     const dk = Math.round(e.dark * 10) / 10, wm = Math.round(e.warm * 10) / 10;
     // sky
@@ -1365,10 +1376,24 @@ class Cam {
       fade.addColorStop(1, gc);
       g.fillStyle = fade;
       g.fillRect(0, top, W, H - top);
-      g.globalAlpha = 0.8;
-      g.fillStyle = g.createPattern(grain(), 'repeat')!;
-      g.fillRect(0, full, W, H - full);
+      // speckles: smaller further away, and only a light touch over the far hills
+      const pat = g.createPattern(grain(), 'repeat')!;
+      g.fillStyle = pat;
+      for (let y = H; y > hor + 2; ) {
+        const z = (H - hor) / (y - hor), sc = Math.max(0.22, 1 / Math.sqrt(z));
+        const h = Math.max(3, 14 * sc), y0 = Math.max(hor + 2, y - h);
+        pat.setTransform(new DOMMatrix([sc, 0, 0, sc, 0, y0]));
+        g.globalAlpha = y0 >= full ? 0.8 : 0.25 + 0.55 * clamp((y0 - top) / (full - top));
+        g.fillRect(0, y0, W, y - y0);
+        y = y0;
+      }
       g.globalAlpha = 1;
+      // the road and fields are drawn on their own layer, then faded out before they reach the far hills
+      const lay = layer(W * this.dpr, H * this.dpr);
+      lay.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      const main = g;
+      g = lay;
+      g.clearRect(0, 0, W, H);
       const zs = [0.55, 0.7, 0.85, 1, 1.2, 1.45, 1.8, 2.2, 2.8, 3.5, 4.5, 6, 8, 11, 16, 26, 60];
       const edge = (side: number, lat: number) => zs.map((z) => [cx(z) + side * lat / z, proj(z).y] as [number, number]);
       const poly = (pts: [number, number][], fill: string, line = 0) => {
@@ -1392,6 +1417,7 @@ class Cam {
       }
       // the sea or the lake on one side of the road
       if (e.biome === 'beach' || e.biome === 'lake') {
+        g = main; // water runs all the way to the horizon
         const ws = e.waterSide, sx = ws < 0 ? -10 : W + 10;
         const shore = edge(ws, 172);
         poly([[sx, hor], ...shore.slice().reverse(), [sx, H + 30]], e.biome === 'beach' ? '#6fbde3' : '#7cc0dc', 2);
@@ -1414,9 +1440,19 @@ class Cam {
           g.quadraticCurveTo(x, y - w * 0.4, x + w, y);
           g.stroke();
         }
+        g = lay;
       }
       // the road
       poly([...edge(-1, 150), ...edge(1, 150).reverse()], ROAD[e.biome] ?? '#e8d3a6', 2.2);
+      g.globalCompositeOperation = 'destination-out';
+      const mask = g.createLinearGradient(0, top + 4, 0, full + 10);
+      mask.addColorStop(0, 'rgba(0,0,0,1)');
+      mask.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = mask;
+      g.fillRect(0, 0, W, full + 10);
+      g.globalCompositeOperation = 'source-over';
+      g = main;
+      g.drawImage(lay.canvas, 0, 0, W, H);
     } else if (this.backdrop) g.drawImage(shade(`bg:${this.backdropKey}`, this.backdrop, dk, wm), 0, 0, W, H);
     // road dashes / water ripples
     if (e.biome === 'sea') {
@@ -1443,12 +1479,17 @@ class Cam {
         const z = this.dashes[i];
         if (z > ZFAR) continue;
         const a = proj(z + 0.5), b = proj(z);
+        // fade out with the road before the far hills
+        const fadeA = clamp((a.y - (hor + PANO_BOTTOM - 16)) / 30);
+        if (fadeA <= 0) continue;
+        g.globalAlpha = fadeA;
         g.lineWidth = Math.max(0.6, 5 * b.s);
         g.beginPath();
         g.moveTo(cx(z + 0.5), a.y);
         g.lineTo(cx(z), b.y);
         g.stroke();
       }
+      g.globalAlpha = 1;
     }
     // roadside things, far to near
     if (e.biome === 'sky') {

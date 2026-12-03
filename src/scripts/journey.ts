@@ -548,12 +548,22 @@ function headingAt(t: Traveler, d: number) {
  * The real route behind Kugo, for the cam's road: [metres behind him, metres to his right] at a few distances,
  * measured in his own direction of walking. Stops at the start of the leg.
  */
-function trailBehind(t: Traveler, d: number): [number, number][] {
-  const h = rad(headingAt(t, d));
+/** His direction over the last few dozen metres: the bit of road right behind him points straight at the camera. */
+function camHeading(t: Traveler, d: number) {
+  const back = 50 / (t.leg.distanceKm * 1000);
+  if (d - back < 0) return headingAt(t, d);
+  const a = legPoint(t, d - back), b = legPoint(t, d);
+  const y = Math.sin(rad(b[1] - a[1])) * Math.cos(rad(b[0]));
+  const x = Math.cos(rad(a[0])) * Math.sin(rad(b[0])) - Math.sin(rad(a[0])) * Math.cos(rad(b[0])) * Math.cos(rad(b[1] - a[1]));
+  return x === 0 && y === 0 ? headingAt(t, d) : ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
+function trailBehind(t: Traveler, d: number, heading: number): [number, number][] {
+  const h = rad(heading);
   const [lat0, lon0] = legPoint(t, d);
   const fx = Math.sin(h), fy = Math.cos(h);
   const out: [number, number][] = [];
-  for (const s of [0, 40, 90, 150, 230, 330, 460, 620, 820, 1060, 1350, 1700, 2100, 2600]) {
+  for (const s of [0, 25, 50, 75, 100, 130, 160, 200, 250, 300, 360, 430, 510, 600, 700, 820, 960, 1120, 1300, 1500, 1750, 2050, 2400, 2800]) {
     const f = d - s / (t.leg.distanceKm * 1000);
     if (f < 0) break;
     const [la, lo] = legPoint(t, f);
@@ -563,12 +573,18 @@ function trailBehind(t: Traveler, d: number): [number, number][] {
   return out;
 }
 
+function camView(t: Traveler, d: number) {
+  if (t.leg.waiting) return { heading: null, trail: null };
+  const heading = camHeading(t, d);
+  return { heading, trail: trailBehind(t, d, heading) };
+}
+
 function tick() {
   const t = sel();
   if (!t) return;
   const at = now();
   const w = where(t, at);
-  bus.dispatchEvent(new CustomEvent('cam', { detail: { t, d: w.d, mode: w.mode, pos: w.pos, turbo: Boolean(turbo(t)), at, heading: t.leg.waiting ? null : headingAt(t, w.d), trail: t.leg.waiting ? null : trailBehind(t, w.d) } }));
+  bus.dispatchEvent(new CustomEvent('cam', { detail: { t, d: w.d, mode: w.mode, pos: w.pos, turbo: Boolean(turbo(t)), at, ...camView(t, w.d) } }));
   const left = t.leg.arriveAt - at;
   const p = t.leg.waiting ? Math.min(1, (at - t.leg.departAt) / (t.leg.arriveAt - t.leg.departAt)) : w.d;
   $('progress-bar').style.width = `${Math.max(0, p) * 100}%`;
