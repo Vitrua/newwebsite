@@ -26,6 +26,7 @@ export function config(env, traveler = {}) {
     supportBoostMinutesMember: n(env.SUPPORT_BOOST_MINUTES_MEMBER, 60),
     supportBoostWindowMin: n(env.SUPPORT_BOOST_WINDOW_MIN, 10),
     candidates: 5,
+    restMin: n(env.REST_MIN, 5), // he stays in each city this long before setting off again
     routeLockMin: n(env.ROUTE_LOCK_MIN, 3), // polls close this many minutes before arrival, to plan the street route
     maxRouteRatio: n(env.MAX_ROUTE_RATIO, 2.5), // a street route longer than 2.5× the straight line is ignored
   };
@@ -209,7 +210,7 @@ export async function advanceTraveler(db, env, t, now = Date.now(), ctx = null) 
     // the planned street route if there is one, otherwise the straight line (walk / swim / fly)
     const street = plan && plan.to === cityId && plan.route ? plan.route : null;
     const route = street ? { distanceKm: street.km, hours: streetHours(street, cfg) } : routeBetween(from, to, cfg);
-    const depart = leg.arrive_at;
+    const depart = leg.arrive_at + cfg.restMin * 60e3; // a little rest in the city first
     const arrive = depart + Math.max(60e3, Math.round(route.hours * 3600e3));
     const visited = await visitedSet(db, t.id);
     visited.add(to.id);

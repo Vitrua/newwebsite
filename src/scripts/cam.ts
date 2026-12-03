@@ -3,7 +3,7 @@
 // weather and time of day there; his face reacts to cheers, new supporters, arrivals and the weather.
 import { RIG } from '../data/kugo-rig';
 import { CACTUS_LANDS, CAMEL_LANDS, COUNTRY, DESERT, DOODLES, FLAG, doodleSvg, waxFilter } from './cam-doodles';
-import { DEMO, bus, countryName } from './common';
+import { DEMO, api, bus, countryName } from './common';
 import { type Fest, type Particles, arcAzimuth, festivities, moonArc, sunDeclination, sunNoonElevation, sunTimes } from './cam-calendar';
 
 // ───────── types coming from the map script ─────────
@@ -20,7 +20,7 @@ interface CamTraveler {
 /** From the server: Köppen climate kind, sea within ~6 km, lake or big river within ~5 km. */
 export interface Terrain { climate: string; coast: boolean; water: boolean; seaDir?: number | null; waterDir?: number | null }
 /** heading = compass bearing Kugo is walking towards right now (from his route). */
-export interface CamTick { t: CamTraveler; d: number; mode: string; pos: [number, number]; turbo: boolean; at: number; heading?: number | null; trail?: [number, number][] | null }
+export interface CamTick { t: CamTraveler; d: number; mode: string; pos: [number, number]; turbo: boolean; at: number; heading?: number | null; trail?: [number, number][] | null; resting?: boolean }
 
 // ───────── scene geometry (logical pixels) ─────────
 const W = 360, H = 240, CX = W / 2;
@@ -77,7 +77,7 @@ type Biome = 'city' | 'country' | 'farmland' | 'mediterranean' | 'forest' | 'mou
 const WARM = new Set(['rainforest', 'savanna', 'hot desert', 'mediterranean', 'warm temperate', 'steppe']);
 interface Env {
   biome: Biome; climate: string; cc: string; waterSide: number; month: number;
-  at: number; lat: number; lon: number; rise: number | null; set: number | null; polar: null | 'day' | 'night'; fest: Fest; place: string; near: City; mode: string; waiting: boolean; turbo: boolean;
+  at: number; lat: number; lon: number; rise: number | null; set: number | null; polar: null | 'day' | 'night'; fest: Fest; place: string; near: City; mode: string; waiting: boolean; resting: boolean; turbo: boolean;
   weather: Weather | null; rain: boolean; snow: boolean; thunder: boolean; fog: boolean;
   local: Date; dark: number; warm: number; hor: number; remainingKm: number; to: City; leftMs: number;
 }
@@ -152,7 +152,7 @@ function computeEnv(k: CamTick): Env {
     at: k.at, lat, lon: k.pos[1], rise: L.rise, set: L.set, polar: L.polar,
     fest: festivities(new Date(k.at + (w ? w.utcOffset * 1000 : Math.round(k.pos[1] / 15) * 3600e3)), (d < 0.5 ? leg.from : leg.to).cc, lat, countryName((d < 0.5 ? leg.from : leg.to).cc)),
     waterSide: -1, month: new Date(k.at + (w ? w.utcOffset * 1000 : Math.round(k.pos[1] / 15) * 3600e3)).getUTCMonth() + 1,
-    biome, climate: t.terrain?.climate ?? (Math.abs(lat) < 23.5 ? 'savanna' : 'temperate'), cc, mode, waiting: leg.waiting, turbo: k.turbo, near, to: leg.to,
+    biome, climate: t.terrain?.climate ?? (Math.abs(lat) < 23.5 ? 'savanna' : 'temperate'), cc, mode, waiting: leg.waiting, resting: Boolean(k.resting), turbo: k.turbo, near, to: leg.to,
     place: inCity ? near.name : `between ${leg.from.name} and ${leg.to.name}`,
     weather: w, rain: rainy(code), snow: snowy(code), thunder: code >= 95, fog: code === 45 || code === 48,
     local: new Date(k.at + offset), dark: L.dark, warm: L.warm,
@@ -517,7 +517,7 @@ function propsFor(e: Env): { land: string[]; water: string[] } {
   const look = COUNTRY[e.cc];
   const warm = WARM.has(e.climate);
   const base: Record<Biome, string[]> = {
-    city: ['lamp', 'tower', 'shop', 'house', 'tree', 'lamp', 'fountain', 'bench', 'bicycle', 'mailbox', ...(['IT', 'FR', 'ES', 'PT', 'GR', 'HR', 'VN', 'TW'].includes(e.cc) ? ['vespa', 'vespa'] : []), ...(['NL', 'DK', 'BE', 'DE'].includes(e.cc) ? ['bicycle', 'bicycle'] : [])],
+    city: ['house', 'house', 'house', 'house', 'shop', 'shop', 'tower', 'tower', 'lamp', 'tree', 'lamp', 'fountain', 'bench', 'bicycle', 'mailbox', ...(['IT', 'FR', 'ES', 'PT', 'GR', 'HR', 'VN', 'TW'].includes(e.cc) ? ['vespa', 'vespa'] : []), ...(['NL', 'DK', 'BE', 'DE'].includes(e.cc) ? ['bicycle', 'bicycle'] : [])],
     country: ['tree', 'tree', 'appletree', 'bush', 'flower', 'house', 'cow', 'sheep', 'fence', 'rock', 'mailbox', 'bench', 'rabbit'],
     farmland: ['haybale', 'sunflower', 'fence', 'tree', 'house', 'cow', 'haybale', 'tractor', 'scarecrow', 'sheep', 'appletree'],
     mediterranean: ['cypress', 'olivetree', 'vine', 'cypress', 'house', 'flower', 'vespa', 'bench'],
@@ -684,8 +684,25 @@ const NATURE = [
 const PLACES = [
   "{country}, you're looking good today", "dear {country}, thanks for having me", "rating {country}: 10/10 roads", "{country} smells like adventure", "I could live in {country}. as a duck. near a pond", "{country} has the best clouds so far", "learning the {country} way of walking", "the locals in {country} wave at ducks, I'm sure", "{country} speedrun: in progress", "my {country} bucket list: walk, quack, snack", "note to self: come back to {country}", "{country} is bigger than it looks on the map", "greetings from sunny(ish) {country}", "{country}: approved by a duck", "mapping {country} one footprint at a time", "{country} vibes: immaculate", "the road to {to} is pretty", "{to} better have a pond", "{to}, prepare your snacks", "{to}, here I come, slowly but surely", "I bet {to} is lovely this time of year", "{to} doesn't know what's coming (a duck)", "counting down the km to {to}", "{to} is on my mind", "picture me arriving in {to}", "plan for {to}: look around, quack, nap", "will {to} have a welcome party?", "{to} sounds like a fun name to quack", "goodbye {from}, you were lovely", "{from} was great, {to} will be greater", "already missing {from}", "{from} → {to}: the sequel", "still thinking about {from}", "{km} km is just a lot of little steps", "{km} km? easy. (it's not easy)", "{km} km left, {km} km of fun", "only {km} km. or so the duck hopes", "let's make these {km} km count",
 ];
+/** Named supporters, fetched once a while after the page opens (for the occasional thank-you caption). */
+let supporterNames: string[] = [];
+const THANKS_LINES = [
+  'thank you {name}, this step is for you', 'shout-out to {name} for the snacks budget', '{name}, you are the wind beneath my tiny wings',
+  'this kilometre is sponsored by {name}', 'quack of gratitude to {name}', '{name} helped me get here. legend',
+  'waving at {name}! hi!', '{name}, I owe you a bread roll', 'dedicating this waddle to {name}', 'big duck hug to {name}',
+  '{name} believes in me, so I keep walking', 'note to self: send {name} a postcard', '{name}: certified pond hero',
+  'if you see {name}, say Kugo says thanks', 'every pond needs a {name}', 'thanks {name}, my feet thank you too',
+];
+const GEEKY = ['d20', 'floppy', 'gamepad', 'cassette', 'retropc', 'arcade', 'ufo', 'rocket', 'robot', 'potion', 'chest', 'swordstone', 'crystalball', 'pixelheart'];
+const GEEK_LINE: Record<string, string> = {
+  d20: 'a d20! rolling for initiative', floppy: 'a floppy disk? save icon IRL', gamepad: 'someone dropped their controller. player 2?',
+  cassette: 'a cassette! rewind with a pencil', retropc: 'C:\\> DUCK.EXE', arcade: 'insert coin to continue',
+  ufo: 'they come in peace. I hope', rocket: 'to the moon? after this walk', robot: 'hello fellow robot',
+  potion: '+10 waddle speed potion?', chest: 'a treasure chest! loot!', swordstone: 'not today, sword. I have a walk to finish',
+  crystalball: 'the crystal ball says: more walking', pixelheart: 'extra life collected!',
+};
 const BIG = new Set(['tower', 'house', 'shop', 'palm', 'pine', 'snowpine', 'tree', 'appletree', 'acacia', 'jungletree', 'cypress', 'olivetree', 'giraffe', 'lighthouse', 'castle', 'chalet', 'xmastree']);
-const SMALL = new Set(['shell', 'starfish', 'flower', 'grass', 'fern', 'tulip', 'shamrock', 'mushroom', 'rabbit', 'butterfly', 'pumpkin', 'mailbox']);
+const SMALL = new Set(['d20', 'floppy', 'gamepad', 'cassette', 'potion', 'shell', 'starfish', 'flower', 'grass', 'fern', 'tulip', 'shamrock', 'mushroom', 'rabbit', 'butterfly', 'pumpkin', 'mailbox']);
 
 function signCanvas(text: string): HTMLCanvasElement | null {
   const im = doodle('sign', 5);
@@ -858,6 +875,9 @@ class Cam {
   last = 0;
   raf = 0;
   waveT = 0;
+  /** Shows in the sky for a new cheer (a little plane with a banner) or a new supporter (fireworks too). */
+  shows: { kind: 'cheer' | 'supporter'; name: string; t: number; next: number }[] = [];
+  sparks: { x: number; y: number; vx: number; vy: number; life: number; col: string }[] = [];
   // mood
   reaction: { look: string; caption: string; until: number; band?: boolean } | null = null;
   queue: { look: string; caption: string; ms: number; band?: boolean }[] = [];
@@ -916,12 +936,14 @@ class Cam {
     e.waterSide = this.waterSide;
     // events
     if (this.lastLeg && t.leg.id !== this.lastLeg && !t.leg.waiting)
-      this.react('star', `POV: you finally made it to ${t.leg.from.name}`, 6000), this.react('shock', `next stop: ${t.leg.to.name}`, 3500);
+      this.react('star', `arrived in ${t.leg.from.name}!`, 6000), this.react('happy', `POV: you finally made it to ${t.leg.from.name}`, 5000), this.react('shock', `next stop: ${t.leg.to.name}`, 3500);
     this.lastLeg = t.leg.id;
     if (t.poll.next && this.lastNext !== -1 && this.lastNext !== t.poll.next.id) this.react('shock', `when the votes say ${t.poll.next.name}`, 3500), this.react('happy', `${t.poll.next.name}, here I come`, 4000);
     this.lastNext = t.poll.next?.id ?? 0;
     if (k.turbo && !this.wasTurbo) this.react('star', 'TURBO MODE', 5000, true);
     this.wasTurbo = k.turbo;
+    // rest is over
+    if (prev && !e.resting && prev.resting && !e.waiting) this.react('effort', `off to ${k.t.leg.to.name}!`, 4000);
     // scene changes
     if (!prev || prev.biome !== e.biome || prev.cc !== e.cc || prev.near.id !== e.near.id || prev.waterSide !== e.waterSide) {
       this.props = [];
@@ -971,6 +993,10 @@ class Cam {
     if (t.poll.closed && !t.poll.next) {
       look = 'robot';
       captions.push('calculating the route… beep boop');
+    } else if (e.resting) {
+      look = night ? 'happy' : 'star';
+      const here = t.leg.from.name;
+      captions.push(`arrived in ${here}!`, `${here}, I made it!`, `exploring ${here}!`, `sightseeing in ${here}`, `what's around this corner in ${here}?`, `next: ${t.leg.to.name}, in a few minutes`, `hello ${here}! quick snack, then off again`);
     } else if (e.waiting) {
       look = night ? 'sleepy' : 'normal';
       captions.push(...e.fest.captions.slice(0, 2), `packing my tiny backpack in ${e.near.name}`, night ? `${hhmm(e.local)} in ${e.near.name}. sleepy` : `tourist mode: ${e.near.name}`);
@@ -1064,6 +1090,11 @@ class Cam {
       const fresh = src.filter((c) => !this.recent.includes(c));
       const pool = fresh.length ? fresh : src;
       this.ambientCaption = (!fun && n % 4 === 0 ? pool[0] : pick(pool)) ?? '';
+      // once in a while, a thank-you to someone who supports the trip
+      if (fun && supporterNames.length && Math.random() < 0.04) {
+        const who = pick(supporterNames);
+        this.ambientCaption = pick(THANKS_LINES).split('{name}').join(who);
+      }
       this.ambientFun = fun;
       this.recent = [this.ambientCaption, ...this.recent].slice(0, 500);
     }
@@ -1106,7 +1137,8 @@ class Cam {
     // at the beach or a lake the water is on the left: boats and swans there, everything else on the right
     const side = water.length ? (Math.random() < 0.3 ? e.waterSide : -e.waterSide) : Math.random() < 0.5 ? -1 : 1;
     const onWater = water.length > 0 && side === e.waterSide;
-    const name = pick(onWater ? water : land);
+    // now and then something geeky someone left by the road
+    const name = !onWater && e.biome !== 'sea' && Math.random() < 0.001 ? pick(GEEKY) : pick(onWater ? water : land);
     const sea = e.biome === 'sea';
     const size = BIG.has(name) ? rnd(150, 185) : SMALL.has(name) ? rnd(55, 75) : sea || onWater ? 110 : rnd(85, 110);
     return { name, seed: (Math.random() * 9) | 0, side, lx: sea ? rnd(60, 320) : onWater ? rnd(190, 330) : rnd(175, 300), z, size };
@@ -1135,6 +1167,104 @@ class Cam {
       this.raf = 0;
     }
     this.stage.classList.toggle('paused', !run);
+  }
+
+  skyShow(kind: 'cheer' | 'supporter', name: string | null) {
+    if (this.shows.length > 3) this.shows.shift();
+    this.shows.push({ kind, name: (name ?? '').slice(0, 24), t: -this.shows.length * 3, next: 0 });
+  }
+  drawShows(g: CanvasRenderingContext2D, dt: number) {
+    const BURST = ['#ff6b6b', '#ffd93d', '#6bcBff', '#c77dff', '#7cf29a', '#ffffff', '#ff9f43'];
+    for (const s of this.shows) {
+      s.t += dt;
+      if (s.t < 0) continue;
+      const big = s.kind === 'supporter';
+      const dur = big ? 14 : 9;
+      // fireworks for a supporter
+      if (big && s.t < dur - 2 && s.t >= s.next) {
+        s.next = s.t + rnd(0.35, 0.8);
+        const x = rnd(30, W - 30), y = rnd(20, 70), col = pick(BURST), n = 26;
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2, v = rnd(28, 46);
+          this.sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, col });
+        }
+      }
+      // a little plane pulling a banner across the sky
+      const text = big ? `THANK YOU ${s.name || 'FRIEND'}!` : `GO KUGO! ♥ ${s.name || 'a friend'}`;
+      g.font = `700 11px "Patrick Hand", "Comic Sans MS", cursive`;
+      const tw = g.measureText(text).width + 14;
+      const k = s.t / dur;
+      const px = -40 + (W + tw + 90) * k, py = (big ? 44 : 52) + Math.sin(s.t * 2) * 3;
+      // rope and banner (behind the plane)
+      const bx = px - 22 - tw, wave = (x: number) => Math.sin(s.t * 6 + x * 0.08) * 2;
+      g.strokeStyle = '#6b3d1c';
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(px - 14, py);
+      g.lineTo(bx + tw, py + wave(tw));
+      g.stroke();
+      g.beginPath();
+      g.moveTo(bx, py - 8 + wave(0));
+      for (let x = 0; x <= tw; x += 6) g.lineTo(bx + x, py - 8 + wave(x));
+      for (let x = tw; x >= 0; x -= 6) g.lineTo(bx + x, py + 8 + wave(x));
+      g.closePath();
+      g.fillStyle = big ? '#ffe08a' : '#fff7e6';
+      g.fill();
+      g.lineWidth = 1.6;
+      g.stroke();
+      g.fillStyle = big ? '#b8432f' : '#2b1d14';
+      g.textBaseline = 'middle';
+      g.fillText(text, bx + 7, py + 1 + wave(tw / 2));
+      g.textBaseline = 'alphabetic';
+      // the plane
+      g.lineWidth = 1.8;
+      g.fillStyle = big ? '#f2c94c' : '#e2574c';
+      g.beginPath();
+      g.ellipse(px, py, 15, 5, 0, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+      g.beginPath();
+      g.moveTo(px - 4, py);
+      g.lineTo(px - 9, py - 11);
+      g.lineTo(px + 2, py - 11);
+      g.lineTo(px + 5, py);
+      g.closePath();
+      g.fill();
+      g.stroke();
+      g.beginPath();
+      g.moveTo(px - 15, py);
+      g.lineTo(px - 18, py - 8);
+      g.lineTo(px - 11, py - 3);
+      g.closePath();
+      g.fill();
+      g.stroke();
+      g.fillStyle = '#a8e0f0';
+      g.beginPath();
+      g.arc(px + 6, py - 1.5, 2.6, 0, Math.PI * 2);
+      g.fill();
+      // spinning propeller
+      g.strokeStyle = '#6b3d1c';
+      g.beginPath();
+      const pr = 6 * Math.abs(Math.sin(s.t * 40));
+      g.moveTo(px + 16, py - pr);
+      g.lineTo(px + 16, py + pr);
+      g.stroke();
+      // little hearts / stars falling out of the banner
+      if (Math.random() < dt * (big ? 10 : 5)) this.sparks.push({ x: bx + rnd(0, tw), y: py + 8, vx: rnd(-6, 6), vy: rnd(4, 14), life: 1.4, col: big ? pick(BURST) : '#ff7aa2' });
+    }
+    this.shows = this.shows.filter((s) => s.t < (s.kind === 'supporter' ? 14 : 9));
+    for (const p of this.sparks) {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 22 * dt;
+      p.vx *= 1 - dt * 0.9;
+      p.life -= dt * 0.75;
+      g.globalAlpha = Math.max(0, Math.min(1, p.life));
+      g.fillStyle = p.col;
+      g.fillRect(p.x - 1.2, p.y - 1.2, 2.4, 2.4);
+    }
+    g.globalAlpha = 1;
+    this.sparks = this.sparks.filter((p) => p.life > 0 && p.y < H);
   }
 
   /** Screen x of a compass direction (3 px per degree, like the panorama), or null if out of view. */
@@ -1322,6 +1452,7 @@ class Cam {
       const im = doodle(c.rain ? 'raincloud' : 'cloud', c.seed);
       if (im) g.drawImage(shade(`c${c.rain}${c.seed}`, im, dk * 0.8, wm), c.x, c.y - c.s / 2, c.s, c.s);
     }
+    this.drawShows(g, dt);
     // birds in good weather
     if (!e.rain && e.dark < 0.4 && e.biome !== 'city') {
       if (Math.random() < dt * 0.05 && this.birds.length < 3) this.birds.push({ x: -20, y: rnd(30, 80), v: rnd(14, 24) });
@@ -1445,11 +1576,11 @@ class Cam {
       // the road
       poly([...edge(-1, 150), ...edge(1, 150).reverse()], ROAD[e.biome] ?? '#e8d3a6', 2.2);
       g.globalCompositeOperation = 'destination-out';
-      const mask = g.createLinearGradient(0, top + 4, 0, full + 10);
+      const mask = g.createLinearGradient(0, top - 8, 0, full - 6);
       mask.addColorStop(0, 'rgba(0,0,0,1)');
       mask.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = mask;
-      g.fillRect(0, 0, W, full + 10);
+      g.fillRect(0, 0, W, full - 6);
       g.globalCompositeOperation = 'source-over';
       g = main;
       g.drawImage(lay.canvas, 0, 0, W, H);
@@ -1480,7 +1611,7 @@ class Cam {
         if (z > ZFAR) continue;
         const a = proj(z + 0.5), b = proj(z);
         // fade out with the road before the far hills
-        const fadeA = clamp((a.y - (hor + PANO_BOTTOM - 16)) / 30);
+        const fadeA = clamp((a.y - (hor + PANO_BOTTOM - 26)) / 22);
         if (fadeA <= 0) continue;
         g.globalAlpha = fadeA;
         g.lineWidth = Math.max(0.6, 5 * b.s);
@@ -1503,7 +1634,9 @@ class Cam {
       this.spawnIn -= dt * v;
       if (this.spawnIn <= 0) {
         this.spawnIn = rnd(0.8, 2.2);
-        this.props.push(this.newProp(e));
+        const np = this.newProp(e);
+        this.props.push(np);
+        if (GEEKY.includes(np.name) && !this.reaction) this.react('wonder', GEEK_LINE[np.name] ?? 'wait, what was that?', 3500);
       }
       this.signIn -= dt;
       if (this.signIn <= 0 && e.biome !== 'sea' && e.remainingKm > 1) {
@@ -1617,10 +1750,20 @@ export function initCam() {
   if (!$('cam-stage')) return;
   cam = new Cam();
   if (DEMO) (window as any).kugoCam = cam; // demo mode only: lets you try scenes from the console
+  if (!DEMO)
+    setTimeout(async () => {
+      try {
+        const r = await api<{ supporters: { name: string | null }[] }>('/api/supporters?limit=300');
+        supporterNames = [...new Set(r.supporters.map((x) => x.name).filter((n): n is string => Boolean(n)).map((n) => n.slice(0, 24)))];
+      } catch {
+        /* no thank-yous this time */
+      }
+    }, rnd(20e3, 60e3));
   bus.addEventListener('cam', (ev) => !(window as any).kugoCamLock && cam?.update((ev as CustomEvent<CamTick>).detail));
   bus.addEventListener('cheer', (ev) => {
     const c = (ev as CustomEvent<{ name: string; message: string }>).detail;
     if (!cam || !c) return;
+    cam.skyShow('cheer', c.name && c.name !== 'Anonymous' ? c.name : null);
     const who = c.name && c.name !== 'Anonymous' ? c.name : 'someone';
     if (/\*{2,}/.test(`${c.message} ${c.name}`)) cam.react('evil', 'when someone uses bad words', 3500), cam.react('normal', 'anyway…', 2000);
     else if (/\b(love|luv|ti amo|ti voglio bene|cuore|adoro|heart)\b|<3|♥/i.test(c.message)) cam.react('love', `when ${who} says they love you`, 5000);
@@ -1628,6 +1771,7 @@ export function initCam() {
   });
   bus.addEventListener('cam-thanks', (ev) => {
     const n = (ev as CustomEvent<{ name: string | null }>).detail?.name;
+    cam?.skyShow('supporter', n ?? null);
     cam?.react('love', `when ${n ?? 'someone'} joins the pond`, 5000);
     cam?.react('star', 'thank you thank you thank you', 4000, true);
   });

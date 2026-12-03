@@ -215,6 +215,8 @@ const sel = () => state?.travelers.find((t) => t.id === selected) ?? state?.trav
 function where(t: Traveler, at = now()) {
   const { leg } = t;
   if (leg.waiting || !leg.segments.length) return { d: 0, mode: 'idle' as Anim, pos: [leg.from.lat, leg.from.lon] as [number, number], f: 0 };
+  // just arrived: a few minutes' rest in the city before setting off
+  if (at < leg.departAt) return { d: 0, mode: 'idle' as Anim, pos: legPoint(t, 0), f: 0 };
   const f = Math.min(1, Math.max(0, (at - leg.departAt) / (leg.arriveAt - leg.departAt)));
   let seg = leg.segments[leg.segments.length - 1];
   for (const s of leg.segments) if (f <= s.t1) { seg = s; break; }
@@ -573,8 +575,11 @@ function trailBehind(t: Traveler, d: number, heading: number): [number, number][
   return out;
 }
 
+const resting = (t: Traveler, at = now()) => !t.leg.waiting && at < t.leg.departAt;
+
 function camView(t: Traveler, d: number) {
   if (t.leg.waiting) return { heading: null, trail: null };
+  if (resting(t)) return { heading: headingAt(t, 0), trail: null };
   const heading = camHeading(t, d);
   return { heading, trail: trailBehind(t, d, heading) };
 }
@@ -584,11 +589,23 @@ function tick() {
   if (!t) return;
   const at = now();
   const w = where(t, at);
-  bus.dispatchEvent(new CustomEvent('cam', { detail: { t, d: w.d, mode: w.mode, pos: w.pos, turbo: Boolean(turbo(t)), at, ...camView(t, w.d) } }));
+  const rest = resting(t, at);
+  bus.dispatchEvent(new CustomEvent('cam', { detail: { t, d: w.d, mode: w.mode, pos: w.pos, turbo: Boolean(turbo(t)), at, resting: rest, ...camView(t, w.d) } }));
   const left = t.leg.arriveAt - at;
+  // arrived: say so on the map and in the poll box, and fetch the next trip
+  if (rest !== wasResting.get(t.id)) {
+    const first = !wasResting.has(t.id);
+    wasResting.set(t.id, rest);
+    renderPoll(t);
+    if (rest && !first) say(t.id, `Arrived in <b>${escapeHtml(t.leg.from.name)}</b>!`, 9000);
+  }
+  if (left <= -8000 && !arrivalLoaded.has(t.leg.id)) {
+    arrivalLoaded.add(t.leg.id);
+    load();
+  }
   const p = t.leg.waiting ? Math.min(1, (at - t.leg.departAt) / (t.leg.arriveAt - t.leg.departAt)) : w.d;
   $('progress-bar').style.width = `${Math.max(0, p) * 100}%`;
-  $('progress-label').textContent = t.leg.waiting ? 'packing…' : `${(w.d * 100).toFixed(1)}%`;
+  $('progress-label').textContent = t.leg.waiting ? 'packing…' : rest ? `exploring ${t.leg.from.name}` : `${(w.d * 100).toFixed(1)}%`;
   $('countdown').textContent = left > 0 ? fmtDuration(left) : 'any second now…';
   const pollLeft = t.poll.closesAt - at;
   $('poll-closes').textContent = pollLeft > 0 ? fmtDuration(pollLeft) : 'closed';
@@ -616,7 +633,7 @@ function tick() {
   const tb = turbo(t);
   $('mode-now').innerHTML = `${MODE_LABEL[shown] ?? ''}${tb ? '' : speed}${tb ? ` <span class="pill turbo">TURBO ${fmtDuration(tb.at + tb.windowMs - at)}</span>` : ''}`;
   $('sb-mode').textContent = `${MODE_LABEL[shown] ?? ''}`;
-  $('sb-togo').textContent = t.leg.waiting ? 'waiting for votes' : `${togo.toFixed(1)} km to go`;
+  $('sb-togo').textContent = t.leg.waiting ? 'waiting for votes' : rest ? `exploring ${t.leg.from.name}, off in ${fmtDuration(t.leg.departAt - at)}` : `${togo.toFixed(1)} km to go`;
   $('sb-eta').textContent = left > 0 ? `ETA ${new Date(t.leg.arriveAt).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : 'arriving…';
   const tray = document.getElementById('tray-kugo');
   if (tray) tray.textContent = `${t.leg.waiting ? t.leg.from.name : t.leg.to.name}`;
@@ -632,6 +649,8 @@ function tick() {
 let reloading = false;
 const pollClosedShown = new Set<number>();
 const announced = new Set<number>();
+const wasResting = new Map<string, boolean>();
+const arrivalLoaded = new Set<number>();
 let lastWinnerCheck = 0;
 
 // ───────── postcard facts ─────────
@@ -686,8 +705,11 @@ function renderPoll(t: Traveler) {
   const voted = t.poll.myVote !== null || closed;
   const win = t.poll.next?.id ?? null;
   const res = $('poll-result');
-  res.hidden = !closed;
-  res.innerHTML = !closed ? '' : t.poll.next
+  const rest = resting(t);
+  res.hidden = !closed && !rest;
+  res.innerHTML = rest
+    ? `${escapeHtml(t.name)} arrived in <b>${flag(t.leg.from.cc)} ${escapeHtml(t.leg.from.name)}</b>! Exploring the city for a bit, then off to <b>${flag(t.leg.to.cc)} ${escapeHtml(t.leg.to.name)}</b>.`
+    : !closed ? '' : t.poll.next
     ? `Votes are in! Next stop after ${escapeHtml(t.leg.to.name)}: <b>${flag(t.poll.next.cc)} ${escapeHtml(t.poll.next.name)}</b>. ${escapeHtml(t.name)} is planning the route. A new round opens when he arrives.`
     : `Votes are in! ${escapeHtml(t.name)} is counting them and planning the route…`;
   $('poll-after').textContent = t.leg.waiting ? t.leg.from.name : t.leg.to.name;
