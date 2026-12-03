@@ -1240,7 +1240,7 @@ class Cam {
     const side = water.length ? (Math.random() < 0.3 ? e.waterSide : -e.waterSide) : Math.random() < 0.5 ? -1 : 1;
     const onWater = water.length > 0 && side === e.waterSide;
     // now and then something geeky someone left by the road
-    const name = !onWater && e.biome !== 'sea' && Math.random() < 0.001 ? pick(GEEKY) : pick(onWater ? water : land);
+    const name = Math.random() < 0.007 ? pick(GEEKY) : pick(onWater ? water : land);
     const sea = e.biome === 'sea';
     const size = BIG.has(name) ? rnd(150, 185) : SMALL.has(name) ? rnd(55, 75) : sea || onWater ? 110 : rnd(85, 110);
     return { name, seed: (Math.random() * 9) | 0, side, lx: sea ? rnd(60, 320) : onWater ? rnd(190, 330) : rnd(175, 300), z, size };
