@@ -535,12 +535,21 @@ function render() {
   tick();
 }
 
+/** Compass bearing he is walking towards at fraction d of the leg (~300 m before → after, so street bends count). */
+function headingAt(t: Traveler, d: number) {
+  const step = Math.min(0.02, Math.max(0.0005, 0.3 / Math.max(0.3, t.leg.distanceKm)));
+  const a = legPoint(t, Math.max(0, d - step)), b = legPoint(t, Math.min(1, d + step));
+  const y = Math.sin(rad(b[1] - a[1])) * Math.cos(rad(b[0]));
+  const x = Math.cos(rad(a[0])) * Math.sin(rad(b[0])) - Math.sin(rad(a[0])) * Math.cos(rad(b[0])) * Math.cos(rad(b[1] - a[1]));
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
 function tick() {
   const t = sel();
   if (!t) return;
   const at = now();
   const w = where(t, at);
-  bus.dispatchEvent(new CustomEvent('cam', { detail: { t, d: w.d, mode: w.mode, pos: w.pos, turbo: Boolean(turbo(t)), at } }));
+  bus.dispatchEvent(new CustomEvent('cam', { detail: { t, d: w.d, mode: w.mode, pos: w.pos, turbo: Boolean(turbo(t)), at, heading: t.leg.waiting ? null : headingAt(t, w.d) } }));
   const left = t.leg.arriveAt - at;
   const p = t.leg.waiting ? Math.min(1, (at - t.leg.departAt) / (t.leg.arriveAt - t.leg.departAt)) : w.d;
   $('progress-bar').style.width = `${Math.max(0, p) * 100}%`;
@@ -595,7 +604,7 @@ const factCache = new Map<number, { text: string; source: string } | null>();
 async function wikiFact(c: City) {
   for (const title of [c.name, `${c.name}, ${countryName(c.cc)}`]) {
     try {
-      const r = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}?redirect=true`);
+      const r = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}?redirect=true`, { signal: AbortSignal.timeout(6000) });
       if (!r.ok) continue;
       const d = await r.json();
       if (d.type !== 'standard' || !d.extract) continue;

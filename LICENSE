@@ -20,7 +20,9 @@ Third-party components keep their own licenses and are not covered by this notic
   - Leaflet (BSD-2-Clause), Astro (MIT) and other npm dependencies: see each package's license.
   - Fonts Patrick Hand, VT323 and Pixelify Sans: SIL Open Font License 1.1.
   - City data: GeoNames (CC BY 4.0), https://www.geonames.org
-  - Land/water map data: Natural Earth (public domain), https://www.naturalearthdata.com
+  - Land/water, lakes and rivers map data: Natural Earth (public domain), https://www.naturalearthdata.com
+  - Climate zones: Köppen-Geiger map by Rubel et al. (2017), via the kgcpy package (BSD), https://github.com/cwru-sdle/kgcpy
+  - Weather: Open-Meteo.com (CC BY 4.0), https://open-meteo.com
   - Map tiles: © OpenStreetMap contributors (ODbL), https://www.openstreetmap.org/copyright
 
 For permission requests, contact the owner through https://vitrua.top

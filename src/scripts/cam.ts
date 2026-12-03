@@ -2,8 +2,9 @@
 // mountains, sea, snow, desert…), the country (landmark, flag bunting, local snacks by the road), the real
 // weather and time of day there; his face reacts to cheers, new supporters, arrivals and the weather.
 import { RIG } from '../data/kugo-rig';
-import { CACTUS_LANDS, COUNTRY, DESERT, DOODLES, FLAG, doodleSvg, waxFilter } from './cam-doodles';
+import { CACTUS_LANDS, CAMEL_LANDS, COUNTRY, DESERT, DOODLES, FLAG, doodleSvg, waxFilter } from './cam-doodles';
 import { DEMO, bus, countryName } from './common';
+import { type Fest, type Particles, festivities, moonArc, sunNoonElevation, sunTimes } from './cam-calendar';
 
 // ───────── types coming from the map script ─────────
 interface City { id: number; name: string; cc: string; lat: number; lon: number; pop: number }
@@ -14,8 +15,12 @@ interface CamTraveler {
   leg: { id: number; from: City; to: City; distanceKm: number; waiting: boolean; arriveAt: number };
   poll: { closed?: boolean; next?: City | null; closesAt: number };
   weather?: Weather | null;
+  terrain?: Terrain | null;
 }
-export interface CamTick { t: CamTraveler; d: number; mode: string; pos: [number, number]; turbo: boolean; at: number }
+/** From the server: Köppen climate kind, sea within ~6 km, lake or big river within ~5 km. */
+export interface Terrain { climate: string; coast: boolean; water: boolean; seaDir?: number | null; waterDir?: number | null }
+/** heading = compass bearing Kugo is walking towards right now (from his route). */
+export interface CamTick { t: CamTraveler; d: number; mode: string; pos: [number, number]; turbo: boolean; at: number; heading?: number | null }
 
 // ───────── scene geometry (logical pixels) ─────────
 const W = 360, H = 240, CX = W / 2;
@@ -68,9 +73,11 @@ function shade(key: string, im: HTMLImageElement | HTMLCanvasElement, dark: numb
 }
 
 // ───────── environment ─────────
-type Biome = 'city' | 'country' | 'forest' | 'mountain' | 'snow' | 'desert' | 'tropical' | 'sea' | 'sky';
+type Biome = 'city' | 'country' | 'farmland' | 'mediterranean' | 'forest' | 'mountain' | 'snow' | 'tundra' | 'desert' | 'rocky' | 'savanna' | 'rainforest' | 'tropical' | 'beach' | 'lake' | 'sea' | 'sky';
+const WARM = new Set(['rainforest', 'savanna', 'hot desert', 'mediterranean', 'warm temperate', 'steppe']);
 interface Env {
-  biome: Biome; cc: string; place: string; near: City; mode: string; waiting: boolean; turbo: boolean;
+  biome: Biome; climate: string; cc: string; waterSide: number; month: number;
+  at: number; lat: number; lon: number; rise: number | null; set: number | null; polar: null | 'day' | 'night'; fest: Fest; place: string; near: City; mode: string; waiting: boolean; turbo: boolean;
   weather: Weather | null; rain: boolean; snow: boolean; thunder: boolean; fog: boolean;
   local: Date; dark: number; warm: number; hor: number; remainingKm: number; to: City; leftMs: number;
 }
@@ -92,14 +99,14 @@ function weatherWord(w: Weather | null) {
 }
 
 /** How dark (0..1) and how sunset-orange (0..1) it is, from sunrise/sunset (or the sun's position, roughly). */
-function light(at: number, lon: number, w: Weather | null) {
+function light(at: number, lat: number, lon: number, w: Weather | null) {
   let rise = w?.sunrise, set = w?.sunset;
   if (!rise || !set) {
-    // no weather yet: local solar time, sunrise ~6:30, sunset ~18:30
-    const solar = at + (lon / 15) * 3600e3;
-    const day0 = Math.floor(solar / 86400e3) * 86400e3 - (lon / 15) * 3600e3;
-    rise = day0 + 6.5 * 3600e3;
-    set = day0 + 18.5 * 3600e3;
+    // no weather: work sunrise and sunset out from the date and the place
+    const s = sunTimes(at, lat, lon);
+    if (s.polar) return { dark: s.polar === 'night' ? 1 : 0, warm: 0, rise: null as number | null, set: null as number | null, polar: s.polar };
+    rise = s.rise!;
+    set = s.set!;
   }
   // bring the sunrise/sunset to the day we're in
   while (at - rise > 86400e3) { rise += 86400e3; set += 86400e3; }
@@ -108,7 +115,7 @@ function light(at: number, lon: number, w: Weather | null) {
   const sinceRise = (at - rise) / ramp, toSet = (set - at) / ramp;
   const dayness = clamp(Math.min(sinceRise + 0.5, toSet + 0.5));
   const warm = clamp(1 - Math.min(Math.abs(at - rise), Math.abs(at - set)) / (70 * 60e3)) * 0.9;
-  return { dark: 1 - dayness, warm, rise, set };
+  return { dark: 1 - dayness, warm, rise: rise as number | null, set: set as number | null, polar: null as null | 'day' | 'night' };
 }
 
 function computeEnv(k: CamTick): Env {
@@ -128,14 +135,24 @@ function computeEnv(k: CamTick): Env {
   else if (inCity) biome = 'city';
   else if ((w?.elevation ?? 0) > 1100) biome = 'mountain';
   else if (snowy(code) || (w?.temp ?? 5) < -3 || Math.abs(lat) > 64) biome = 'snow';
-  else if (DESERT.has(cc)) biome = 'desert';
+  else if (t.terrain) {
+    const tr = t.terrain;
+    const byClimate: Record<string, Biome> = {
+      rainforest: 'rainforest', savanna: 'savanna', 'hot desert': 'desert', 'cold desert': 'rocky', steppe: 'rocky', mediterranean: 'mediterranean',
+      'warm temperate': 'farmland', temperate: 'country', boreal: 'forest', tundra: 'tundra', ice: 'snow', sea: 'beach',
+    };
+    biome = tr.coast && tr.climate !== 'ice' ? 'beach' : tr.water && tr.climate !== 'ice' ? 'lake' : byClimate[tr.climate] ?? 'country';
+  } else if (DESERT.has(cc)) biome = 'desert';
   else if (Math.abs(lat) < 23.5) biome = 'tropical';
   else if (Math.abs(lat) > 54) biome = 'forest';
   else biome = 'country';
-  const L = light(k.at, k.pos[1], w);
+  const L = light(k.at, lat, k.pos[1], w);
   const offset = w ? w.utcOffset * 1000 : Math.round(k.pos[1] / 15) * 3600e3;
   return {
-    biome, cc, mode, waiting: leg.waiting, turbo: k.turbo, near, to: leg.to,
+    at: k.at, lat, lon: k.pos[1], rise: L.rise, set: L.set, polar: L.polar,
+    fest: festivities(new Date(k.at + (w ? w.utcOffset * 1000 : Math.round(k.pos[1] / 15) * 3600e3)), (d < 0.5 ? leg.from : leg.to).cc, lat, countryName((d < 0.5 ? leg.from : leg.to).cc)),
+    waterSide: -1, month: new Date(k.at + (w ? w.utcOffset * 1000 : Math.round(k.pos[1] / 15) * 3600e3)).getUTCMonth() + 1,
+    biome, climate: t.terrain?.climate ?? (Math.abs(lat) < 23.5 ? 'savanna' : 'temperate'), cc, mode, waiting: leg.waiting, turbo: k.turbo, near, to: leg.to,
     place: inCity ? near.name : `between ${leg.from.name} and ${leg.to.name}`,
     weather: w, rain: rainy(code), snow: snowy(code), thunder: code >= 95, fog: code === 45 || code === 48,
     local: new Date(k.at + offset), dark: L.dark, warm: L.warm,
@@ -226,6 +243,75 @@ function backdropSvg(e: Env): string {
     case 'tropical':
       parts.push(`<path d="${wave(hor + 2, 24, 5, 2)}" fill="#9fd27a" ${stroke}/>`, lm(), `<path d="${wave(hor + 6, 10, 7, 5)}" fill="#a9d97e" ${stroke}/>`, road('#efd9a6'));
       break;
+    case 'beach':
+    case 'lake': {
+      const start = parts.length;
+      const beach = e.biome === 'beach';
+      const warm = WARM.has(e.climate);
+      // far side: open sea (beach) or the far shore of the lake
+      if (!beach) parts.push(`<path d="${wave(hor + 2, 16, 6, 2.2)}" fill="#b5d78e" ${stroke}/>`);
+      parts.push(lm());
+      const sand = beach ? (warm ? '#f3dfae' : '#d9d2bc') : '#a9d27e';
+      parts.push(`<rect x="0" y="${hor + (beach ? 0 : 8)}" width="${W}" height="${H - hor}" fill="${sand}"/>`);
+      const wy = hor + (beach ? 0 : 8);
+      parts.push(`<path d="M0 ${wy}H${CX - 20}L${CX - 172} ${H}H0Z" fill="${beach ? '#6fbde3' : '#7cc0dc'}" ${stroke}/>`);
+      // foam / ripples along the shore
+      let foam = '';
+      for (let i = 0; i < 9; i++) {
+        const t = i / 9, x = CX - 20 - t * 152, y = wy + t * (H - wy);
+        foam += `<path d="M${x - 14 - t * 10} ${y + 3}q${6 + t * 6} -${3 + t * 3} ${12 + t * 12} 0" fill="none" stroke="#fff" stroke-width="${1.6 + t * 2}" stroke-linecap="round"/>`;
+      }
+      parts.push(foam, beach ? `<path d="M0 ${hor}H${CX - 20}" stroke="#4f8fbf" stroke-width="2.4"/>` : '', road(beach ? (warm ? '#ead1a0' : '#cfc6ae') : '#e3d3a6'));
+      // drawn with the water on the left; mirror it when the water is on Kugo's left (= our right)
+      if (e.waterSide === 1) parts.splice(start, parts.length - start, `<g transform="translate(${W} 0) scale(-1 1)">${parts.slice(start).join('')}</g>`);
+      break;
+    }
+    case 'farmland': {
+      parts.push(`<path d="${wave(hor + 2, 8, 8, 1.1)}" fill="#bcdf92" ${stroke}/>`, lm());
+      let row = '';
+      for (let i = 0; i < 22; i++) { const x = 6 + i * 17; row += `<circle cx="${x}" cy="${hor - 6 - ((i * 7) % 5)}" r="${6 + ((i * 5) % 4)}" fill="#7fb35f" stroke="#6b3d1c" stroke-width="1.4"/>`; }
+      parts.push(row, `<rect x="0" y="${hor}" width="${W}" height="${H - hor}" fill="#c7df8a"/>`);
+      const cols = ['#e9d68a', '#b9d77e', '#d8c08a', '#a9cf74', '#efe0a0'];
+      for (const side of [-1, 1]) for (let i = 0; i < 5; i++) {
+        const a0 = 8 + i * 30, a1 = a0 + 30;
+        parts.push(`<path d="M${CX + side * 7} ${hor}L${CX + side * (152 + a0 * 3)} ${H}L${CX + side * (152 + a1 * 3)} ${H}Z" fill="${cols[(i + (side > 0 ? 2 : 0)) % 5]}" stroke="#6b3d1c" stroke-width="1.2"/>`);
+      }
+      parts.push(road('#e8d3a6'));
+      break;
+    }
+    case 'mediterranean': {
+      parts.push(`<path d="${wave(hor + 2, 26, 5, 2.6)}" fill="#cfdc94" ${stroke}/>`);
+      let cy = '';
+      for (let i = 0; i < 9; i++) { const x = 20 + i * 41 + ((i * 13) % 11), h = 22 + ((i * 7) % 10); cy += `<path d="M${x} ${hor - 18 - h}Q${x + 6} ${hor - 18 - h / 2} ${x + 4} ${hor - 14}H${x - 4}Q${x - 6} ${hor - 18 - h / 2} ${x} ${hor - 18 - h}Z" fill="#5f8a4c" stroke="#6b3d1c" stroke-width="1.4"/>`; }
+      parts.push(cy, lm(), `<path d="${wave(hor + 6, 10, 6, 3.3)}" fill="#c4d98a" ${stroke}/>`, road('#ecd8ae'));
+      break;
+    }
+    case 'savanna': {
+      parts.push(`<path d="M220 ${hor}L262 ${hor - 34}L282 ${hor - 40}L330 ${hor}Z" fill="#b7aec9" ${stroke}/><path d="M262 ${hor - 34}L282 ${hor - 40}L290 ${hor - 30}L272 ${hor - 28}Z" fill="#fff" ${stroke}/>`);
+      let trees = '';
+      for (const x of [40, 96, 150, 200]) trees += `<path d="M${x} ${hor}V${hor - 10}" stroke="#6b3d1c" stroke-width="1.6"/><path d="M${x - 14} ${hor - 10}Q${x} ${hor - 20} ${x + 14} ${hor - 10}Z" fill="#8fae5a" stroke="#6b3d1c" stroke-width="1.4"/>`;
+      parts.push(trees, lm(), `<path d="${wave(hor + 4, 6, 7, 1.7)}" fill="#e6d07c" ${stroke}/>`, road('#d9b27a'));
+      break;
+    }
+    case 'rainforest': {
+      let canopy = `<rect x="0" y="${hor - 18}" width="${W}" height="22" fill="#4f8a45"/>`;
+      for (let i = 0; i < 16; i++) { const x = i * 24 - 4, r = 16 + ((i * 7) % 8); canopy += `<circle cx="${x}" cy="${hor - 14 - ((i * 11) % 9)}" r="${r}" fill="${i % 2 ? '#4f9a4a' : '#5fae55'}" stroke="#6b3d1c" stroke-width="1.6"/>`; }
+      parts.push(canopy, lm(), `<rect x="0" y="${hor}" width="${W}" height="${H - hor}" fill="#6fae55"/>`, road('#c9a06a'));
+      break;
+    }
+    case 'rocky': {
+      const red = !['steppe'].includes(e.climate) || CACTUS_LANDS.has(e.cc);
+      const c1 = red ? '#d98c5a' : '#c9b08a', c2 = red ? '#c9764a' : '#b89d78';
+      parts.push(
+        `<path d="M10 ${hor}V${hor - 40}H70V${hor - 32}H84V${hor}Z" fill="${c1}" ${stroke}/><path d="M10 ${hor - 28}H70M10 ${hor - 16}H84" stroke="${c2}" stroke-width="3"/>`,
+        `<path d="M232 ${hor}V${hor - 54}H300V${hor - 44}H322V${hor}Z" fill="${c1}" ${stroke}/><path d="M232 ${hor - 38}H300M232 ${hor - 22}H322" stroke="${c2}" stroke-width="3"/>`,
+        `<path d="M140 ${hor}V${hor - 22}H166V${hor}Z" fill="${c2}" ${stroke}/>`,
+        lm(), `<path d="${wave(hor + 4, 6, 6, 2.1)}" fill="${red ? '#e7c19a' : '#d8cba2'}" ${stroke}/>`, road(red ? '#dcb084' : '#d9c9a2'));
+      break;
+    }
+    case 'tundra':
+      parts.push(`<path d="${wave(hor + 2, 18, 5, 0.7)}" fill="#e6ecef" ${stroke}/>`, `<path d="${wave(hor + 6, 8, 7, 2.9)}" fill="#bcc7a2" ${stroke}/>`, road('#d6d0bd'));
+      break;
     default:
       parts.push(`<path d="${wave(hor + 2, 22, 5, 1.3)}" fill="#bcdf92" ${stroke}/>`, lm(), `<path d="${wave(hor + 6, 12, 6, 4.1)}" fill="#a5d07a" ${stroke}/>`, road('#e8d3a6'));
   }
@@ -239,24 +325,66 @@ const ZFAR = 14;
 const ZNEAR = 0.45;
 let signIds = 0;
 
-function propsFor(e: Env): string[] {
+/** Things by the road (land side) and, at the beach or a lake, on the water side (left). */
+function propsFor(e: Env): { land: string[]; water: string[] } {
   const look = COUNTRY[e.cc];
-  const snacks = look?.snacks ?? [];
+  const warm = WARM.has(e.climate);
   const base: Record<Biome, string[]> = {
-    city: ['lamp', 'tower', 'shop', 'house', 'tree', 'lamp'],
-    country: ['tree', 'tree', 'bush', 'flower', 'house', 'rock', 'flower'],
-    forest: ['pine', 'pine', 'pine', 'bush', 'rock'],
-    mountain: ['pine', 'rock', 'pine', 'rock'],
-    snow: ['snowpine', 'snowpine', 'snowman', 'rock'],
-    desert: CACTUS_LANDS.has(e.cc) ? ['cactus', 'rock', 'cactus'] : ['rock', 'palm', 'rock'],
+    city: ['lamp', 'tower', 'shop', 'house', 'tree', 'lamp', 'fountain', 'bench', 'bicycle', 'mailbox', ...(['IT', 'FR', 'ES', 'PT', 'GR', 'HR', 'VN', 'TW'].includes(e.cc) ? ['vespa', 'vespa'] : []), ...(['NL', 'DK', 'BE', 'DE'].includes(e.cc) ? ['bicycle', 'bicycle'] : [])],
+    country: ['tree', 'tree', 'appletree', 'bush', 'flower', 'house', 'cow', 'sheep', 'fence', 'rock', 'mailbox', 'bench', 'rabbit'],
+    farmland: ['haybale', 'sunflower', 'fence', 'tree', 'house', 'cow', 'haybale', 'tractor', 'scarecrow', 'sheep', 'appletree'],
+    mediterranean: ['cypress', 'olivetree', 'vine', 'cypress', 'house', 'flower', 'vespa', 'bench'],
+    forest: ['pine', 'pine', 'pine', 'bush', 'rock', 'mushroom', 'deer', 'rabbit'],
+    mountain: ['pine', 'rock', 'pine', 'rock', 'cow', 'sheep', 'chalet'],
+    snow: ['snowpine', 'snowpine', 'snowman', 'rock', 'deer'],
+    tundra: ['rock', 'grass', 'reindeer', 'rock', 'reindeer'],
+    desert: CACTUS_LANDS.has(e.cc) ? ['cactus', 'rock', 'cactus'] : CAMEL_LANDS.has(e.cc) ? ['rock', 'palm', 'camel', 'rock'] : ['rock', 'palm', 'rock'],
+    rocky: CACTUS_LANDS.has(e.cc) ? ['rock', 'cactus', 'tumbleweed', 'grass'] : ['rock', 'tumbleweed', 'grass', 'rock'],
+    savanna: ['acacia', 'grass', 'acacia', 'giraffe', 'grass'],
+    rainforest: ['jungletree', 'fern', 'jungletree', 'parrot', 'fern', 'palm'],
     tropical: ['palm', 'palm', 'bush', 'flower'],
+    beach: warm ? ['beachumbrella', 'shell', 'sandcastle', 'starfish', ...(e.climate === 'rainforest' || e.climate === 'savanna' ? ['palm', 'palm'] : [])] : ['rock', 'grass', 'shell', 'lighthouse', 'rock'],
+    lake: ['reeds', 'tree', 'bush', 'reeds', 'flower', 'bench', 'rabbit'],
     sea: ['buoy', 'boat', 'fish'],
     sky: ['cloud', 'cloud', 'cloud'],
   };
-  const list = [...base[e.biome]];
-  if (!['sea', 'sky'].includes(e.biome)) for (const s of snacks) if (s !== 'palm' || e.biome !== 'snow') list.push(s);
-  return list;
+  const land = [...base[e.biome]];
+  // seasons and festivities (things that fit the place only)
+  if (!['sea', 'sky'].includes(e.biome)) {
+    const cold = (e.weather?.temp ?? 10) < 5 || ['snow', 'tundra', 'mountain'].includes(e.biome);
+    const plants = new Set(['butterfly', 'flower', 'sunflower', 'sakura', 'tulip', 'appletree', 'mushroom', 'pumpkin', 'marigold', 'rose']);
+    const green = ['country', 'farmland', 'mediterranean', 'lake', 'forest', 'mountain', 'city'].includes(e.biome);
+    for (const p of e.fest.props) {
+      if (p === 'snowman' && !cold) continue;
+      if (p === 'icecream' && !['city', 'beach', 'country', 'lake', 'mediterranean'].includes(e.biome)) continue;
+      if (plants.has(p) && !green) continue;
+      land.push(p);
+    }
+  }
+  if (!['sea', 'sky'].includes(e.biome)) for (const s of look?.snacks ?? []) if (!(s === 'palm' && ['snow', 'tundra', 'forest'].includes(e.biome))) land.push(s);
+  const water = e.biome === 'beach' ? ['boat', 'buoy', 'fish'] : e.biome === 'lake' ? ['swan', 'reeds', 'boat'] : [];
+  return { land, water };
 }
+
+const FOOD = new Set(['pizza', 'espresso', 'baguette', 'croissant', 'cheese', 'pretzel', 'beer', 'sausage', 'chocolate', 'waffle', 'paella', 'orange', 'tart', 'teapot', 'teacup', 'dumpling', 'goulash', 'sushi', 'ramen', 'curry', 'hotdog', 'taco', 'avocado', 'banana', 'pineapple', 'coconut', 'kiwi', 'mate', 'olive', 'fish']);
+const FOOD_WORD: Record<string, string> = { teapot: 'tea', teacup: 'tea', espresso: 'coffee', tart: 'pastries', dumpling: 'dumplings', olive: 'olives', hotdog: 'hot dogs', taco: 'tacos', orange: 'oranges', banana: 'bananas', fish: 'fish' };
+const GREET: Record<string, string> = {
+  IT: 'ciao Italia!', FR: 'bonjour la France!', ES: '¡hola España!', PT: 'olá Portugal!', DE: 'hallo Deutschland!', AT: 'servus Österreich!',
+  CH: 'grüezi Schweiz!', NL: 'hallo Nederland!', BE: 'bonjour, hallo!', GB: 'cheerio!', IE: 'dia duit!', GR: 'yassou!', TR: 'merhaba!',
+  PL: 'cześć Polsko!', CZ: 'ahoj!', SK: 'ahoj!', HU: 'szia!', SI: 'živjo!', HR: 'bok!', RS: 'zdravo!', BA: 'zdravo!', RO: 'salut!',
+  BG: 'zdravei!', AL: 'përshëndetje!', SE: 'hej Sverige!', NO: 'hei Norge!', DK: 'hej Danmark!', FI: 'moi Suomi!', IS: 'halló!',
+  EE: 'tere!', LV: 'sveiki!', LT: 'labas!', UA: 'pryvit!', RU: 'privet!', JP: 'konnichiwa!', CN: 'nǐ hǎo!', KR: 'annyeong!',
+  IN: 'namaste!', TH: 'sawasdee!', VN: 'xin chào!', ID: 'halo!', MY: 'selamat datang!', PH: 'mabuhay!', BR: 'olá Brasil!',
+  MX: '¡hola México!', AR: '¡hola Argentina!', US: 'howdy!', CA: 'hello / bonjour, Canada!', EG: 'salaam!', MA: 'salaam!',
+  KE: 'jambo!', TZ: 'jambo!', ZA: 'howzit!', AU: "g'day mate!", NZ: 'kia ora!', IL: 'shalom!',
+};
+const DUCK_LINES = [
+  'left foot, right foot, left foot…', 'tiny legs, big world', 'do ducks get blisters?', 'I should have packed more bread',
+  'who needs a map anyway', 'photo for the album!', "today's goal: don't get lost", 'honk honk', 'living my best duck life',
+  'small steps, big adventure', 'I am speed (4.8 km/h)', 'collecting facts, one city at a time', 'waddle waddle waddle',
+];
+const BIG = new Set(['tower', 'house', 'shop', 'palm', 'pine', 'snowpine', 'tree', 'appletree', 'acacia', 'jungletree', 'cypress', 'olivetree', 'giraffe', 'lighthouse', 'castle', 'chalet', 'xmastree']);
+const SMALL = new Set(['shell', 'starfish', 'flower', 'grass', 'fern', 'tulip', 'shamrock', 'mushroom', 'rabbit', 'butterfly', 'pumpkin', 'mailbox']);
 
 function signCanvas(text: string): HTMLCanvasElement | null {
   const im = doodle('sign', 5);
@@ -358,10 +486,28 @@ class Duck {
     };
     u();
     wingR.append(this.umbrella);
+    this.hat = document.createElement('img');
+    this.hat.alt = '';
+    this.hat.hidden = true;
+    body.append(this.hat);
     root.append(body, feet);
   }
 
-  set(look: Look, acc: { band: boolean; bow: boolean; umbrella: boolean }) {
+  hat: HTMLImageElement;
+  hatName = '';
+  /** Party hat, Santa hat, bunny ears, a carnival mask…: drawn on his head (or face). */
+  setHat(name?: string) {
+    const n = name ?? '';
+    if (n === this.hatName && (n === '' || this.hat.src)) return;
+    const im = n ? doodle(n, 4) : null;
+    if (n && !im) return void setTimeout(() => this.setHat(name), 250);
+    this.hatName = n;
+    this.hat.hidden = !n;
+    if (!im) return;
+    this.hat.src = im.src;
+    this.hat.className = `kc-hat kc-hat-${n}`;
+  }
+  set(look: Look, acc: { band: boolean; bow: boolean; umbrella: boolean; hat?: string }) {
     const on = new Set(['Body', 'Seam L', 'Seam R', 'Foot L', 'Foot R', 'Blush L', 'Blush R', 'Brow L', 'Brow R', 'Wing L', 'Wing R', look.crestHeart ? 'Crest Heart' : 'Crest', look.beak]);
     if (look.beak !== 'Beak') on.add('Beak Top'); // the upper half of the beak over an open mouth
     if (look.eyes === '') on.add('Eye L'), on.add('Eye R');
@@ -372,6 +518,7 @@ class Duck {
     if (acc.bow) on.add('Bow');
     for (const [n, el] of this.parts) el.hidden = !on.has(n);
     this.umbrella.hidden = !acc.umbrella || on.has('Knife');
+    this.setHat(acc.hat);
     this.root.classList.toggle('normal-eyes', look.eyes === '');
   }
 }
@@ -408,6 +555,8 @@ class Cam {
   reaction: { look: string; caption: string; until: number; band?: boolean } | null = null;
   queue: { look: string; caption: string; ms: number; band?: boolean }[] = [];
   captionIdx = 0;
+  waterSide = -1;
+  recent: string[] = [];
   captionAt = 0;
   ambientCaption = '';
   sleepyPhase = 0;
@@ -449,6 +598,14 @@ class Cam {
     this.tickData = k;
     const e = (this.env = computeEnv(k));
     const t = k.t;
+    // which side of the picture the sea / lake is on: Kugo walks towards us, so his right is our left
+    const dir = e.biome === 'beach' ? t.terrain?.seaDir : e.biome === 'lake' ? t.terrain?.waterDir : null;
+    if (dir != null && k.heading != null) {
+      const rel = (((dir - k.heading) % 360) + 360) % 360;
+      if (rel > 15 && rel < 165) this.waterSide = -1;
+      else if (rel > 195 && rel < 345) this.waterSide = 1;
+    }
+    e.waterSide = this.waterSide;
     // events
     if (this.lastLeg && t.leg.id !== this.lastLeg && !t.leg.waiting)
       this.react('star', `POV: you finally made it to ${t.leg.from.name}`, 6000), this.react('shock', `next stop: ${t.leg.to.name}`, 3500);
@@ -458,11 +615,11 @@ class Cam {
     if (k.turbo && !this.wasTurbo) this.react('star', 'TURBO MODE', 5000, true);
     this.wasTurbo = k.turbo;
     // scene changes
-    if (!prev || prev.biome !== e.biome || prev.cc !== e.cc || prev.near.id !== e.near.id) {
+    if (!prev || prev.biome !== e.biome || prev.cc !== e.cc || prev.near.id !== e.near.id || prev.waterSide !== e.waterSide) {
       this.props = [];
       this.seedProps(e);
     }
-    const key = `${e.biome}|${e.cc}|${e.near.id}`;
+    const key = `${e.biome}|${e.cc}|${e.near.id}|${e.waterSide}`;
     if (key !== this.backdropKey) {
       const im = svgImage(`bg:${key}`, backdropSvg(e));
       if (im) {
@@ -504,15 +661,61 @@ class Cam {
       captions.push('calculating the route… beep boop');
     } else if (e.waiting) {
       look = night ? 'sleepy' : 'normal';
-      captions.push(`packing my tiny backpack in ${e.near.name}`, night ? `${hhmm(e.local)} in ${e.near.name}. sleepy` : `tourist mode: ${e.near.name}`);
+      captions.push(...e.fest.captions.slice(0, 2), `packing my tiny backpack in ${e.near.name}`, night ? `${hhmm(e.local)} in ${e.near.name}. sleepy` : `tourist mode: ${e.near.name}`);
     } else {
       if (e.mode === 'swim') captions.push('just keep swimming', 'POV: the sea is bigger than you thought');
       else if (e.mode === 'fly') captions.push('wheee!', `flying over the sea to ${e.to.name}`);
       else if (e.biome === 'city') captions.push(e.remainingKm < 2.5 ? `${e.to.name}! I can see it!` : `bye bye ${e.near.name}`);
       else captions.push(`waddling through ${countryName(e.cc)}`, `POV: ${Math.round(e.remainingKm)} km to ${e.to.name}`);
+      const extra: Partial<Record<Biome, string[]>> = {
+        beach: WARM.has(e.climate) ? ['beach day!', 'sand between my toes'] : ['windy beach walk'],
+        lake: ['say hi to the swans', 'lakeside stroll'],
+        savanna: ['where are the giraffes?', 'so much grass'],
+        rainforest: ['so humid my feathers curl', 'I hear parrots'],
+        rocky: ['cowboy duck mode', 'rocks. rocks everywhere'],
+        desert: ['sand. so much sand', 'is that a mirage?'],
+        mediterranean: ['olive trees and sunshine'],
+        farmland: ['hello cows!', 'fields forever'],
+        forest: ['into the woods'],
+        tundra: ['brrr… tundra'],
+        mountain: ['my little legs vs. this mountain', 'the view is worth it', 'is the air thinner up here?'],
+        city: [],
+        country: [],
+      };
+      if (WARM.has(e.climate) && e.biome === 'beach') extra.beach!.push('one swim? just one?', 'is that ice cream I smell?', 'I could get used to this');
+      extra.lake!.push('ducks live here. cousins?', 'the water looks so swimmable');
+      extra.savanna!.push('the lion king who?', 'tall grass, short duck');
+      extra.rainforest!.push('so many leaves', 'is something watching me?');
+      extra.rocky!.push('yeehaw', 'this rock looks like a duck');
+      extra.desert!.push('need. water.', 'hot sand, hot feet');
+      extra.mediterranean!.push('grapes! can I have grapes?', 'siesta time?');
+      extra.farmland!.push('moo to you too', 'tractor traffic');
+      extra.forest!.push('mushroom hunting', 'did that tree move?');
+      extra.country!.push('green green grass', 'hello sheep!', 'so peaceful out here');
+      captions.push(...(extra[e.biome] ?? []));
       if (hours > 10 && e.mode === 'walk') captions.push(`${Math.round(hours)} more hours… are we there yet?`);
-      const snack = COUNTRY[e.cc]?.snacks?.[0];
-      if (snack && e.biome !== 'sea' && e.biome !== 'sky') captions.push(`smells like ${snack === 'palm' ? 'adventure' : snack} around here`);
+      // where he is on the trip
+      if (this.tickData!.d < 0.08) captions.push(`and we're off to ${e.to.name}!`);
+      else if (this.tickData!.d > 0.9) captions.push(`almost in ${e.to.name}!`, 'I can smell the finish line');
+      else if (Math.abs(this.tickData!.d - 0.5) < 0.04) captions.push(`halfway to ${e.to.name}!`);
+      if (t.leg.from.cc !== t.leg.to.cc) captions.push(`next stop: ${countryName(t.leg.to.cc)}! new country!`, 'do ducks need passports?');
+      // hello in the local language
+      const hi = GREET[e.cc];
+      if (hi) captions.push(hi);
+      // time of day and day of the week, at his place
+      const hour = e.local.getUTCHours(), day = e.local.getUTCDay();
+      if (hour >= 6 && hour < 10) captions.push(`good morning ${countryName(e.cc)}!`, 'breakfast first?');
+      else if (hour >= 12 && hour < 14) captions.push('lunch break? no? ok');
+      else if (hour >= 17 && hour < 20 && e.dark < 0.5) captions.push('golden hour waddle');
+      if (day === 1) captions.push('Mondays… even for ducks');
+      if (day === 5) captions.push('it\'s Friday!');
+      if (day === 0 || day === 6) captions.push('weekend waddle');
+      // festivities and seasons
+      captions.push(...e.fest.captions);
+      // and the classics
+      captions.push(...DUCK_LINES);
+      const snack = COUNTRY[e.cc]?.snacks?.find((x) => FOOD.has(x));
+      if (snack && e.biome !== 'sea' && e.biome !== 'sky') captions.push(`smells like ${FOOD_WORD[snack] ?? snack} around here`);
       if (night) {
         captions.push(`${hhmm(e.local)} in ${countryName(e.cc)}. still waddling`);
         this.sleepyPhase = (this.sleepyPhase + 1) % 30;
@@ -529,6 +732,10 @@ class Cam {
       if (temp != null && temp >= 30 && look === 'normal') look = 'hot', captions.push(`${Math.round(temp)}°C. I need ice cream`);
       if (temp != null && temp <= 0 && look === 'normal') look = 'cold', captions.push(`${Math.round(temp)}°C… why did I leave Venice`);
       if (w.wind > 40) captions.push('so windy my feathers are leaving');
+      else if (w.wind > 25) captions.push('the wind is on my side… I think');
+      if (!e.rain && !e.snow && e.dark < 0.4 && (w.cloud ?? 0) < 25) captions.push('sun on my feathers', temp != null && temp > 24 ? 'sunscreen? on feathers?' : 'perfect waddling weather');
+      if ((w.cloud ?? 0) > 80 && !e.rain && !e.snow) captions.push('cloudy with a chance of duck');
+      if (w.code >= 51 && w.code <= 57) captions.push('it\'s just a little drizzle');
     }
     // little fidgets now and then
     if (now > this.fidgetAt && !this.reaction && !e.waiting) {
@@ -538,7 +745,11 @@ class Cam {
     }
     if (now - this.captionAt > 12e3 || !captions.includes(this.ambientCaption)) {
       this.captionAt = now;
-      this.ambientCaption = captions[this.captionIdx++ % Math.max(1, captions.length)] ?? '';
+      // something new each time: the situation first, then a random one (not one of the last few)
+      const fresh = captions.filter((c) => !this.recent.includes(c));
+      const pool = fresh.length ? fresh : captions;
+      this.ambientCaption = (this.captionIdx++ % 3 === 0 ? pool[0] : pick(pool)) ?? '';
+      this.recent = [this.ambientCaption, ...this.recent].slice(0, 6);
     }
     const r = this.reaction;
     const big = e.biome === 'city' && e.near.pop >= 1e6;
@@ -546,6 +757,7 @@ class Cam {
       band: Boolean(r?.band) || e.turbo || e.mode === 'run',
       bow: big || r?.look === 'love',
       umbrella: (e.rain || e.snow) && e.mode !== 'swim' && e.mode !== 'fly',
+      hat: e.fest.hat,
     });
     const cap = $('cam-caption')!;
     const text = r?.caption ?? this.ambientCaption;
@@ -569,16 +781,19 @@ class Cam {
 
   // ───── scenery ─────
   seedProps(e: Env) {
-    const names = propsFor(e);
     if (e.biome === 'sky') return;
-    const n = e.waiting ? 6 : 7;
-    for (let i = 0; i < n; i++) this.props.push(this.newProp(names, ZNEAR + ((ZFAR - ZNEAR) * i) / n + rnd(0, 0.8)));
+    const n = e.waiting ? 6 : 8;
+    for (let i = 0; i < n; i++) this.props.push(this.newProp(e, ZNEAR + ((ZFAR - ZNEAR) * i) / n + rnd(0, 0.8)));
   }
-  newProp(names: string[], z = ZNEAR): Prop {
-    const name = pick(names);
-    const big = ['tower', 'house', 'shop', 'palm', 'pine', 'snowpine', 'tree'].includes(name);
-    const sea = ['buoy', 'boat', 'fish'].includes(name);
-    return { name, seed: (Math.random() * 9) | 0, side: Math.random() < 0.5 ? -1 : 1, lx: sea ? rnd(60, 320) : rnd(175, 300), z, size: big ? rnd(150, 185) : sea ? 110 : rnd(85, 110) };
+  newProp(e: Env, z = ZNEAR): Prop {
+    const { land, water } = propsFor(e);
+    // at the beach or a lake the water is on the left: boats and swans there, everything else on the right
+    const side = water.length ? (Math.random() < 0.3 ? e.waterSide : -e.waterSide) : Math.random() < 0.5 ? -1 : 1;
+    const onWater = water.length > 0 && side === e.waterSide;
+    const name = pick(onWater ? water : land);
+    const sea = e.biome === 'sea';
+    const size = BIG.has(name) ? rnd(150, 185) : SMALL.has(name) ? rnd(55, 75) : sea || onWater ? 110 : rnd(85, 110);
+    return { name, seed: (Math.random() * 9) | 0, side, lx: sea ? rnd(60, 320) : onWater ? rnd(190, 330) : rnd(175, 300), z, size };
   }
   syncClouds(e: Env) {
     const cover = e.weather?.cloud ?? 30;
@@ -604,6 +819,114 @@ class Cam {
       this.raf = 0;
     }
     this.stage.classList.toggle('paused', !run);
+  }
+
+  /** Sun and moon at their real height: rising at sunrise / moonrise on the left, setting on the right. */
+  drawSunMoon(g: CanvasRenderingContext2D, e: Env, skyCol: string) {
+    const span = e.hor - 24; // pixels from the horizon to the top of the sky
+    const yOf = (elevDeg: number) => e.hor + 6 - (clamp(elevDeg / 75) * span);
+    // sun
+    if (e.polar !== 'night') {
+      let f: number | null = null;
+      if (e.polar === 'day') f = 0.5 + 0.35 * Math.sin(((e.at % 86400e3) / 86400e3) * 2 * Math.PI);
+      else if (e.rise != null && e.set != null && e.at > e.rise - 20 * 60e3 && e.at < e.set + 20 * 60e3) f = (e.at - e.rise) / (e.set - e.rise);
+      if (f != null) {
+        const x = 24 + clamp(f, -0.05, 1.05) * (W - 48), y = yOf(Math.sin(Math.PI * clamp(f)) * sunNoonElevation(e.at, e.lat));
+        g.beginPath();
+        g.arc(x, y, 13, 0, Math.PI * 2);
+        g.fillStyle = e.warm > 0.3 ? '#f7a35b' : '#f9d65c';
+        g.fill();
+        g.lineWidth = 2;
+        g.strokeStyle = '#e9a13b';
+        g.stroke();
+      }
+    }
+    // moon, with its real phase (faint in daylight)
+    const m = moonArc(e.at, e.lat, e.lon);
+    if (m.f == null) return;
+    const illum = (1 - Math.cos(2 * Math.PI * m.phase)) / 2;
+    if (illum < 0.03) return; // new moon: nothing to see
+    const x = 24 + m.f * (W - 48), y = yOf(Math.sin(Math.PI * m.f) * m.elev), r = 11;
+    g.save();
+    g.globalAlpha = e.dark > 0.5 ? 1 : 0.35 + e.dark * 0.6;
+    g.translate(x, y);
+    if (e.lat < 0) g.scale(-1, 1); // seen upside down from the southern hemisphere
+    g.beginPath();
+    g.arc(0, 0, r, 0, Math.PI * 2);
+    g.fillStyle = 'rgba(40,50,90,.35)'; // the dark part, faintly
+    g.fill();
+    const waxing = m.phase < 0.5;
+    if (!waxing) g.scale(-1, 1);
+    const q = waxing ? m.phase : 1 - m.phase; // 0..0.5
+    const rx = r * Math.abs(Math.cos(2 * Math.PI * q));
+    g.beginPath();
+    g.arc(0, 0, r, -Math.PI / 2, Math.PI / 2, false); // lit edge (right)
+    g.ellipse(0, 0, rx, r, 0, Math.PI / 2, -Math.PI / 2, q < 0.25); // terminator back up
+    g.closePath();
+    g.fillStyle = '#f6f0d2';
+    g.fill();
+    g.beginPath();
+    g.arc(0, 0, r, 0, Math.PI * 2);
+    g.lineWidth = 1.6;
+    g.strokeStyle = '#c9c0a0';
+    g.stroke();
+    g.restore();
+    void skyCol;
+  }
+
+  // ───── festive particles: fireworks, confetti, hearts, petals, leaves, bats, colours ─────
+  parts: { k: Particles; x: number; y: number; vx: number; vy: number; life: number; c: string; r: number; a: number }[] = [];
+  drawParticles(f: CanvasRenderingContext2D, e: Env, dt: number) {
+    const kinds = e.fest.particles.filter((k) => (k === 'fireworks' || k === 'bats' ? e.dark > 0.55 : k === 'leaves' ? !['sea', 'sky', 'desert', 'snow', 'tundra'].includes(e.biome) : true));
+    const rate: Record<Particles, number> = { fireworks: 0.9, confetti: 14, hearts: 2, petals: 6, leaves: 3, bats: 0.25, colors: 10 };
+    const palette = ['#e0453a', '#f6c33b', '#4fa3d9', '#6dbb5a', '#e85d75', '#f29a2e', '#b37fd6'];
+    for (const k of kinds) {
+      if (this.parts.length > 160 || Math.random() > rate[k] * dt) continue;
+      const c = pick(k === 'leaves' ? ['#e0763a', '#d9a23b', '#b8543a', '#c9b45a'] : k === 'petals' ? ['#f9c5d5', '#f7a6c1', '#fff'] : palette);
+      if (k === 'fireworks') {
+        const x = rnd(40, W - 40), y = rnd(20, e.hor - 40);
+        for (let i = 0; i < 26; i++) { const a = (i / 26) * Math.PI * 2, v = rnd(30, 55); this.parts.push({ k, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1.3, c, r: 1.8, a: 0 }); }
+      } else if (k === 'hearts') this.parts.push({ k, x: rnd(20, W - 20), y: H + 10, vx: rnd(-6, 6), vy: rnd(-34, -22), life: 6, c: pick(['#e85d75', '#e0453a', '#f7a6c1']), r: rnd(4, 7), a: 0 });
+      else if (k === 'bats') this.parts.push({ k, x: -20, y: rnd(20, e.hor - 30), vx: rnd(40, 70), vy: 0, life: 9, c, r: 14, a: rnd(0, 6) });
+      else this.parts.push({ k, x: rnd(-20, W), y: -10, vx: rnd(-10, 20), vy: k === 'confetti' || k === 'colors' ? rnd(40, 70) : rnd(18, 34), life: 9, c, r: k === 'colors' ? rnd(3, 6) : rnd(2.5, 4.5), a: rnd(0, 6) });
+    }
+    const bat = doodle('bat', 3);
+    for (const p of this.parts) {
+      p.life -= dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.a += dt * 3;
+      if (p.k === 'fireworks') p.vy += 18 * dt;
+      if (p.k === 'leaves' || p.k === 'petals') p.x += Math.sin(p.a) * 12 * dt;
+      f.globalAlpha = p.k === 'fireworks' ? clamp(p.life / 1.3) : 1;
+      f.fillStyle = p.c;
+      if (p.k === 'hearts') {
+        const r = p.r;
+        f.beginPath();
+        f.moveTo(p.x, p.y + r * 0.9);
+        f.bezierCurveTo(p.x - r * 1.6, p.y - r * 0.2, p.x - r * 0.6, p.y - r * 1.4, p.x, p.y - r * 0.4);
+        f.bezierCurveTo(p.x + r * 0.6, p.y - r * 1.4, p.x + r * 1.6, p.y - r * 0.2, p.x, p.y + r * 0.9);
+        f.fill();
+      } else if (p.k === 'bats') {
+        if (bat) f.drawImage(bat, p.x - 12, p.y + Math.sin(p.a * 3) * 4 - 12, 24, 24);
+      } else if (p.k === 'confetti') {
+        f.save();
+        f.translate(p.x, p.y);
+        f.rotate(p.a);
+        f.fillRect(-p.r, -p.r / 2, p.r * 2, p.r);
+        f.restore();
+      } else if (p.k === 'leaves' || p.k === 'petals') {
+        f.beginPath();
+        f.ellipse(p.x, p.y, p.r * (p.k === 'leaves' ? 1.5 : 1.2), p.r * 0.7, p.a, 0, Math.PI * 2);
+        f.fill();
+      } else {
+        f.beginPath();
+        f.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        f.fill();
+      }
+    }
+    f.globalAlpha = 1;
+    this.parts = this.parts.filter((p) => p.life > 0 && p.y < H + 20 && p.y > -30 && p.x < W + 30);
   }
 
   flagT = 0;
@@ -663,24 +986,7 @@ class Cam {
       g.fillStyle = `rgba(255,248,220,${(e.dark - 0.3) * 1.4})`;
       for (const [x, y, s] of this.stars) g.fillRect(x, y, s > 0.8 ? 2 : 1.2, s > 0.8 ? 2 : 1.2);
     }
-    const local = e.local.getUTCHours() + e.local.getUTCMinutes() / 60;
-    if (!grey || e.dark > 0.5) {
-      const arcT = e.dark > 0.5 ? ((local + 6) % 24) / 12 : clamp((local - 6) / 12);
-      const sx = 30 + arcT * (W - 60), sy = 86 - Math.sin(arcT * Math.PI) * 44;
-      g.beginPath();
-      g.arc(sx, sy, 13, 0, Math.PI * 2);
-      g.fillStyle = e.dark > 0.5 ? '#f6f0d2' : e.warm > 0.3 ? '#f7a35b' : '#f9d65c';
-      g.fill();
-      g.lineWidth = 2;
-      g.strokeStyle = e.dark > 0.5 ? '#c9c0a0' : '#e9a13b';
-      g.stroke();
-      if (e.dark > 0.5) {
-        g.beginPath();
-        g.arc(sx + 6, sy - 4, 11, 0, Math.PI * 2);
-        g.fillStyle = rgb(top);
-        g.fill();
-      }
-    }
+    if (!grey) this.drawSunMoon(g, e, rgb(top));
     // clouds drifting
     for (const c of this.clouds) {
       c.x += c.v * dt;
@@ -746,7 +1052,7 @@ class Cam {
       this.spawnIn -= dt * v;
       if (this.spawnIn <= 0) {
         this.spawnIn = rnd(0.8, 2.2);
-        this.props.push(this.newProp(propsFor(e)));
+        this.props.push(this.newProp(e));
       }
       this.signIn -= dt;
       if (this.signIn <= 0 && e.biome !== 'sea' && e.remainingKm > 1) {
@@ -842,6 +1148,7 @@ class Cam {
       f.fillStyle = 'rgba(235,238,242,.45)';
       f.fillRect(0, 0, W, H);
     }
+    this.drawParticles(f, e, dt);
     // blink
     const now = Date.now();
     if (now > this.blinkAt) {

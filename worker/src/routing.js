@@ -239,6 +239,25 @@ export async function streetRoute(a, b, cfg, env, log = console) {
   return null;
 }
 
+/** Point at fraction `f` (0..1) of the distance along an encoded path (decoded paths are cached). */
+const pathCache = new Map();
+export function pointAlong(path, f) {
+  let p = pathCache.get(path);
+  if (!p) {
+    const pts = decodePolyline(path);
+    const cum = [0];
+    for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + hav(pts[i - 1], pts[i]));
+    p = { pts, cum };
+    if (pathCache.size > 20) pathCache.clear();
+    pathCache.set(path, p);
+  }
+  const target = Math.min(1, Math.max(0, f)) * p.cum[p.cum.length - 1];
+  let i = 1;
+  while (i < p.cum.length - 1 && p.cum[i] < target) i++;
+  const seg = p.cum[i] - p.cum[i - 1] || 1, k = (target - p.cum[i - 1]) / seg;
+  return [p.pts[i - 1][0] + (p.pts[i][0] - p.pts[i - 1][0]) * k, p.pts[i - 1][1] + (p.pts[i][1] - p.pts[i - 1][1]) * k];
+}
+
 /** The leg's route as used everywhere else: { distanceKm, hours, segments, km, path?, src } */
 const parsed = new Map();
 export function legRoute(leg, from, to, cfg) {

@@ -50,9 +50,16 @@ export async function verifyTurnstile(token, req, env) {
   body.append('response', token);
   const ip = req.headers.get('CF-Connecting-IP');
   if (ip) body.append('remoteip', ip);
-  const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body });
-  const out = await r.json();
-  return out.success === true;
+  try {
+    const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body, signal: AbortSignal.timeout(5000) });
+    if (!r.ok) throw new Error(`siteverify ${r.status}`);
+    const out = await r.json();
+    return out.success === true;
+  } catch (e) {
+    // the bot check service itself is down: let people through (one vote per round / one cheer per 10 min still apply)
+    console.warn('turnstile unavailable', e.message);
+    return true;
+  }
 }
 
 const b64ToBytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));

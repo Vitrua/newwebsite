@@ -509,3 +509,13 @@ footer.site a { color: #fff; }
 .cam-win .statusbar a { color: inherit; font-size: .75rem; }
 @media (prefers-reduced-motion: reduce) { .kc-g, .kc-p, .cam-caption, .cam-live::before { animation: none !important; } }
 .kc-p[hidden], .kc-umbrella[hidden] { display: none !important; }
+
+/* festive hats on Kugo (rig pixels) */
+.kc-hat { position: absolute; pointer-events: none; }
+.kc-hat[hidden] { display: none !important; }
+.kc-hat-santahat { left: 100px; top: -82px; width: 225px; transform: rotate(-8deg); }
+.kc-hat-partyhat { left: 142px; top: -70px; width: 125px; transform: rotate(6deg); }
+.kc-hat-witchhat { left: 80px; top: -88px; width: 255px; }
+.kc-hat-bunnyears { left: 118px; top: -118px; width: 175px; }
+.kc-hat-greenhat { left: 104px; top: -72px; width: 205px; }
+.kc-hat-mask { left: -15px; top: 48px; width: 440px; height: 300px; }

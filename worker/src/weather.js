@@ -40,7 +40,7 @@ export async function weatherFor(lat, lon, ctx) {
   if (!c) cache.set(key, (c = { at: 0, data: null, pending: null }));
   if (Date.now() - c.at > FRESH && !c.pending) {
     c.pending = fetchWeather(rl, rn)
-      .then((data) => Object.assign(c, { data, at: Date.now() }))
+      .then((data) => Object.assign(c, { data, at: Date.now(), dataAt: Date.now() }))
       .catch((e) => {
         console.warn('weather', e.message);
         c.at = Date.now() - FRESH + 5 * 60e3; // try again in 5 minutes
@@ -50,5 +50,6 @@ export async function weatherFor(lat, lon, ctx) {
   }
   if (!c.data && c.pending) await Promise.race([c.pending, new Promise((r) => setTimeout(r, 1500))]);
   if (cache.size > 200) for (const k of [...cache.keys()].slice(0, 100)) if (k !== key) cache.delete(k);
-  return c.data;
+  // if Open-Meteo stops answering, old weather is dropped after 3 hours (the cam then just shows the time of day)
+  return c.data && Date.now() - c.dataAt < 3 * 3600e3 ? c.data : null;
 }

@@ -3,7 +3,8 @@ import { CITIES, bearing, compass, distanceKm, isSeaTrip, routeBetween } from '.
 
 const STREET_FACTOR = 1.25;
 import { config, legPlan, pollClosesAt } from './journey.js';
-import { legRoute } from './routing.js';
+import { legRoute, pointAlong } from './routing.js';
+import { terrainAt } from './terrain.js';
 import { weatherFor } from './weather.js';
 import { callerId } from './util.js';
 
@@ -100,6 +101,8 @@ export async function travelerState(req, env, t, leg, { admin = false, ctx = nul
   const plan = legPlan(leg);
   const closedNext = now >= closesAt && plan ? cityOut(CITIES.get(plan.to)) : null;
   const progress = leg.arrive_at > leg.depart_at ? Math.min(1, Math.max(0, (now - leg.depart_at) / (leg.arrive_at - leg.depart_at))) : 1;
+  // roughly where he is now: along the street route if there is one, else on the straight line
+  const here = route?.path ? pointAlong(route.path, progress) : [from.lat + (dest.lat - from.lat) * progress, from.lon + (dest.lon - from.lon) * progress];
   const out = {
     id: t.id,
     name: t.name,
@@ -126,7 +129,9 @@ export async function travelerState(req, env, t, leg, { admin = false, ctx = nul
     stops: knownHist(req, t.id) === past.key ? null : stops,
     histKey: past.key,
     // weather + daylight roughly where he is now (for the live cam)
-    weather: await weatherFor(from.lat + (dest.lat - from.lat) * progress, from.lon + (dest.lon - from.lon) * progress, ctx),
+    weather: await weatherFor(here[0], here[1], ctx),
+    // climate kind, sea nearby, lake or river nearby (for the live cam's scenery)
+    terrain: terrainAt(here[0], here[1]),
     stats: { kmTravelledBefore: Math.round(past.km * 10) / 10, citiesVisited: stops.length || 1 },
   };
   if (admin) out.admin = { override: cityOut(CITIES.get(leg.override_city_id)), plan: plan ? { to: cityOut(CITIES.get(plan.to)), by: plan.by, src: plan.route?.src ?? 'straight', km: plan.route?.km ?? null } : null, routeSrc: route?.src ?? null };
