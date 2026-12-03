@@ -174,6 +174,240 @@ export const DOODLES: Record<string, string> = {
   swordstone: `<path d="M14 98Q16 74 34 70Q50 62 68 70Q86 74 88 98Z" fill="#b2b0a8" ${S}/><path d="M48 70V20L50 12 52 20V70Z" fill="#dfe6ee" ${S}/><path d="M36 28H64" stroke="#6b3d1c" stroke-width="7" stroke-linecap="round"/><path d="M36 28H64" stroke="#f2c94c" stroke-width="3" stroke-linecap="round"/><path d="M50 26V8" stroke="#8a5a30" stroke-width="5" stroke-linecap="round"/><circle cx="50" cy="6" r="3.5" fill="#f2c94c" ${T}/>`,
   crystalball: `<path d="M30 98 36 80H64L70 98Z" fill="#8a5a30" ${S}/><circle cx="50" cy="56" r="26" fill="#bfa6f0" ${S}/><path d="M36 48Q40 38 50 36" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M54 60l3-6 3 6-6-3h6z" fill="#fff"/>`,
   pixelheart: `<path d="M48 98V72" stroke="#8a5a30" stroke-width="6"/><path d="M26 30H42V38H58V30H74V38H82V54H74V62H66V70H58V78H42V70H34V62H26V54H18V38H26Z" fill="#e2574c" ${S}/><rect x="30" y="38" width="8" height="8" fill="#fff" opacity=".7"/>`,
+
+  // ───── added fandom, gaming, sci-fi and fantasy doodles ─────
+  dragonball: `<g ${S}>
+    <circle cx="50" cy="52" r="34" fill="#f69b24" ${S}/>
+    <circle cx="50" cy="52" r="34" fill="none" stroke="#d87816" stroke-width="2"/>
+    ${[[50,52],[35,35],[65,35],[35,69],[65,69]].map(([x,y]) =>
+      `<path d="M${x} ${y-5}l1.8 3.5 3.8.5-2.8 2.7.7 3.8-3.5-1.8-3.5 1.8.7-3.8-2.8-2.7 3.8-.5Z" fill="#e0453a"/>`
+    ).join('')}</g>`,
+  pokeball: `<g ${S}>
+    <circle cx="50" cy="54" r="34" fill="#fff" ${S}/>
+    <path d="M16 54a34 34 0 0 1 68 0Z" fill="#e0453a"/>
+    <path d="M16 54H84" stroke="#302b35" stroke-width="6"/>
+    <circle cx="50" cy="54" r="11" fill="#fff" stroke="#302b35" stroke-width="5"/>
+    <circle cx="50" cy="54" r="5" fill="#e9edf0"/></g>`,
+  strawhat: `<g ${S}>
+    <path d="M12 68Q50 58 88 68L94 82Q50 94 6 82Z" fill="#e9b64d" ${S}/>
+    <path d="M30 68Q28 24 50 20Q72 24 70 68Z" fill="#edc56a" ${S}/>
+    <path d="M28 54Q50 60 72 54L72 64Q50 70 28 64Z" fill="#e0453a" ${T}/>
+    <path d="M35 28Q50 18 65 28" fill="none" stroke="#fff0c4" stroke-width="2"/></g>`,
+  sharingan: `<g ${S}>
+    <circle cx="50" cy="52" r="34" fill="#e0453a" ${S}/>
+    <circle cx="50" cy="52" r="19" fill="none" stroke="#591b25" stroke-width="2.5"/>
+    <circle cx="50" cy="52" r="5" fill="#591b25"/>
+    ${[0,120,240].map(a =>
+      `<circle cx="${50+24*Math.cos(a*Math.PI/180)}" cy="${52+24*Math.sin(a*Math.PI/180)}" r="4" fill="#591b25"/>`
+    ).join('')}</g>`,
+  senzu: `<g ${S}>
+    <path d="M24 66Q18 38 42 30Q64 20 78 42Q88 64 62 78Q38 90 24 66Z" fill="#8ccf58" ${S}/>
+    <path d="M32 68Q48 40 70 38" fill="none" stroke="#d8ef9c" stroke-width="3" stroke-linecap="round"/>
+    <path d="M47 52Q38 40 36 30M47 52Q64 44 75 48" fill="none" stroke="#4f9a4a" stroke-width="2"/></g>`,
+  animeEye: `<g ${S}>
+    <path d="M8 52Q50 8 92 52Q50 96 8 52Z" fill="#fff" ${S}/>
+    <circle cx="50" cy="52" r="20" fill="#54a7dc" ${S}/>
+    <circle cx="50" cy="52" r="11" fill="#182c43"/>
+    <circle cx="43" cy="44" r="5" fill="#fff"/>
+    <path d="M8 52Q50 8 92 52" fill="none" ${S}/></g>`,
+  lightsaber: `<g ${S}>
+    <path d="M50 12V72" stroke="#70e9ff" stroke-width="13" stroke-linecap="round" opacity=".3"/>
+    <path d="M50 12V72" stroke="#b9f8ff" stroke-width="6" stroke-linecap="round"/>
+    <path d="M50 12V72" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+    <rect x="42" y="70" width="16" height="23" rx="3" fill="#9ca8b5" ${S}/>
+    <rect x="40" y="76" width="20" height="5" fill="#454f5b" ${T}/>
+    <rect x="44" y="84" width="12" height="3" fill="#e0453a" ${T}/>
+    <path d="M46 94h8" ${T}/></g>`,
+  blaster: `<g ${S}>
+    <path d="M14 30H76L88 42H60V58H40V46H14Z" fill="#555f6d" ${S}/>
+    <path d="M40 46H58V82H38V56Z" fill="#343c48" ${S}/>
+    <rect x="16" y="34" width="40" height="5" fill="#9da9b7" ${T}/>
+    <circle cx="76" cy="36" r="4" fill="#e0453a" ${T}/>
+    <path d="M18 48h12" stroke="#aeb8c2" stroke-width="3"/></g>`,
+  deathstar: `<g ${S}>
+    <circle cx="50" cy="52" r="38" fill="#b9c3cf" ${S}/>
+    <path d="M14 52H86M20 32H80M20 72H80" fill="none" stroke="#8b98a7" stroke-width="2"/>
+    <circle cx="66" cy="34" r="10" fill="#8995a3" ${S}/>
+    <circle cx="66" cy="34" r="6" fill="#dbe2e8"/>
+    <path d="M50 14Q68 52 50 90" fill="none" stroke="#8995a3" stroke-width="2"/></g>`,
+  bb8: `<g ${S}>
+    <circle cx="50" cy="65" r="26" fill="#e9edf0" ${S}/>
+    <path d="M30 54Q50 40 70 54M27 66H73M34 82Q50 70 66 82" fill="none" stroke="#e88c37" stroke-width="7"/>
+    <circle cx="50" cy="25" r="15" fill="#e9edf0" ${S}/>
+    <circle cx="50" cy="23" r="6" fill="#3b4858"/>
+    <circle cx="38" cy="28" r="3" fill="#e88c37"/>
+    <circle cx="64" cy="30" r="3" fill="#e88c37"/></g>`,
+  spacehelmet: `<g ${S}>
+    <path d="M18 60Q18 18 50 14Q82 18 82 60V76H18Z" fill="#dce5ed" ${S}/>
+    <path d="M25 54Q25 26 50 24Q75 26 75 54Q75 68 50 70Q25 68 25 54Z" fill="#79b8d9" ${T}/>
+    <path d="M18 64H82V78H18Z" fill="#a2afbd" ${S}/>
+    <circle cx="40" cy="48" r="3" fill="#fff"/>
+    <path d="M50 14V7M42 8H58" ${T}/></g>`,
+  warpdrive: `<g ${S}>
+    <path d="M10 50H90" stroke="#74c9f5" stroke-width="5" stroke-linecap="round"/>
+    <path d="M20 35H80M25 65H75" stroke="#9adcf7" stroke-width="3" stroke-linecap="round"/>
+    <path d="M50 15 64 50 50 85 36 50Z" fill="#e5edf5" ${S}/>
+    <circle cx="50" cy="50" r="8" fill="#4ca7e0"/>
+    <path d="M50 15V85" stroke="#fff" stroke-width="2"/></g>`,
+  subaruHat: `<g ${S}>
+    <path d="M16 58Q18 28 50 22Q82 28 84 58Z" fill="#e9f2f7" ${S}/>
+    <path d="M16 58Q50 50 84 58L94 68Q50 82 6 68Z" fill="#398ec5" ${S}/>
+    <path d="M25 48Q50 36 75 48" fill="none" stroke="#398ec5" stroke-width="5"/>
+    <circle cx="50" cy="50" r="11" fill="#fff" ${S}/>
+    <path d="M40 49Q42 40 50 42Q58 40 60 49L55 53 50 50 45 53Z" fill="#f4c83d" ${T}/>
+    <circle cx="46" cy="48" r="1.5" fill="#333"/>
+    <circle cx="54" cy="48" r="1.5" fill="#333"/>
+    <path d="M47 54Q50 57 53 54" fill="none" stroke="#e78b25" stroke-width="2"/></g>`,
+  duck: `<g ${S}>
+    <ellipse cx="48" cy="62" rx="30" ry="23" fill="#fff1a8" ${S}/>
+    <circle cx="67" cy="35" r="17" fill="#fff1a8" ${S}/>
+    <path d="M79 34 98 40 79 45Z" fill="#f29a2e" ${T}/>
+    <circle cx="72" cy="31" r="2.5" fill="#303030"/>
+    <path d="M26 65Q10 52 16 42Q30 48 35 58" fill="#f6d35b" ${T}/>
+    <path d="M38 82V92M58 82V92" stroke="#f29a2e" stroke-width="4" stroke-linecap="round"/></g>`,
+  catEars: `<g ${S}>
+    <path d="M14 50 22 10 48 34 76 10 86 50Z" fill="#343c4d" ${S}/>
+    <path d="M22 38 26 20 40 36Z" fill="#f7a6c1"/>
+    <path d="M60 36 76 20 80 38Z" fill="#f7a6c1"/>
+    <path d="M18 52Q50 40 82 52" fill="none" stroke="#343c4d" stroke-width="8" stroke-linecap="round"/></g>`,
+  vtuberMic: `<g ${S}>
+    <rect x="37" y="12" width="26" height="48" rx="13" fill="#b8c5d5" ${S}/>
+    <path d="M29 40V48Q29 78 50 78Q71 78 71 48V40" fill="none" ${S}/>
+    <path d="M50 78V94M38 94H62" ${S}/>
+    <path d="M42 24H58M42 32H58M42 40H58" stroke="#70869b" stroke-width="3"/>
+    <circle cx="50" cy="50" r="4" fill="#e85d75"/></g>`,
+  triforce: `<g ${S}>
+    <path d="M50 8 26 48H74Z" fill="#f6c33b" ${S}/>
+    <path d="M26 52 6 88H46Z" fill="#f6c33b" ${S}/>
+    <path d="M74 52 54 88H94Z" fill="#f6c33b" ${S}/>
+    <path d="M50 8 26 48H74Z" fill="none" stroke="#b98b27" stroke-width="2"/></g>`,
+  masterSword: `<g ${S}>
+    <path d="M50 5 61 62H39Z" fill="#c9e5f4" ${S}/>
+    <path d="M50 5V62" stroke="#fff" stroke-width="3"/>
+    <path d="M30 62H70L65 73H35Z" fill="#e7b83e" ${S}/>
+    <rect x="44" y="72" width="12" height="22" rx="3" fill="#347aaf" ${S}/>
+    <path d="M50 74V92" stroke="#dce9f1" stroke-width="2"/>
+    <circle cx="50" cy="96" r="5" fill="#e7b83e" ${T}/></g>`,
+  rupee: `<g ${S}>
+    <path d="M50 6 82 50 50 94 18 50Z" fill="#48c6a1" ${S}/>
+    <path d="M50 6 50 94M18 50H82" stroke="#d4fff1" stroke-width="2"/>
+    <path d="M50 12 74 50 50 86 26 50Z" fill="none" stroke="#239b80" stroke-width="2"/></g>`,
+  minecraftDiamond: `<g ${S}>
+    <path d="M24 30H76L91 50 50 94 9 50Z" fill="#4bd8e9" ${S}/>
+    <path d="M24 30 50 94 50 50 9 50ZM76 30 50 50 91 50Z" fill="#8df4fa" ${T}/>
+    <path d="M24 30 34 50H66L76 30" fill="none" stroke="#c8ffff" stroke-width="3"/></g>`,
+  minecraftCreeper: `<g ${S}>
+    <rect x="18" y="12" width="64" height="64" fill="#67ad45" ${S}/>
+    <rect x="30" y="30" width="14" height="14" fill="#243d28"/>
+    <rect x="56" y="30" width="14" height="14" fill="#243d28"/>
+    <path d="M44 46H56V58H64V70H36V58H44Z" fill="#243d28"/>
+    <path d="M34 76V96M66 76V96" stroke="#243d28" stroke-width="9"/></g>`,
+  minecraftPickaxe: `<g ${S}>
+    <path d="M48 42 63 57 40 88 30 78Z" fill="#9b754b" ${S}/>
+    <path d="M15 30 27 12H88L76 34H48L39 46H22Z" fill="#61cfe1" ${S}/>
+    <path d="M27 12 48 30M76 34 88 12" fill="none" stroke="#b4f7ff" stroke-width="3"/></g>`,
+  oneRing: `<g ${S}>
+    <ellipse cx="50" cy="56" rx="34" ry="22" fill="none" stroke="#e4b94f" stroke-width="11"/>
+    <ellipse cx="50" cy="56" rx="34" ry="22" fill="none" stroke="#fff0a6" stroke-width="3"/>
+    <path d="M34 51Q50 42 66 51" fill="none" stroke="#fff3ba" stroke-width="2"/></g>`,
+  wizardWand: `<g ${S}>
+    <path d="M25 84 75 16" stroke="#79502f" stroke-width="8" stroke-linecap="round"/>
+    <path d="M25 84 75 16" stroke="#c18a55" stroke-width="3" stroke-linecap="round"/>
+    <path d="M74 10 78 2 82 10 90 14 82 18 78 26 74 18 66 14Z" fill="#f6d35b" ${T}/>
+    <circle cx="78" cy="14" r="3" fill="#fff"/></g>`,
+  pokeberry: `<g ${S}>
+    <path d="M50 88Q18 72 26 43Q34 17 50 27Q66 17 74 43Q82 72 50 88Z" fill="#e0453a" ${S}/>
+    <path d="M50 30Q38 12 22 18Q28 35 48 37" fill="#65a84d" ${T}/>
+    <path d="M50 30Q62 12 78 18Q72 35 52 37" fill="#65a84d" ${T}/>
+    <circle cx="40" cy="49" r="4" fill="#fff" opacity=".7"/></g>`,
+  pixelMushroom: `<g ${S}>
+    <path d="M20 50V34H28V26H40V18H60V26H72V34H80V50Z" fill="#e0453a" ${S}/>
+    <rect x="30" y="30" width="10" height="10" fill="#fff"/>
+    <rect x="58" y="30" width="10" height="10" fill="#fff"/>
+    <path d="M35 50H65V86H35Z" fill="#f4e5d0" ${S}/>
+    <rect x="39" y="60" width="7" height="7" fill="#d9a98a"/>
+    <rect x="54" y="72" width="7" height="7" fill="#d9a98a"/></g>`,
+  dndPotion: `<g ${S}>
+    <path d="M42 12H58V38Q80 54 76 78Q72 96 50 96Q28 96 24 78Q20 54 42 38Z" fill="#c9e4f5" ${S}/>
+    <rect x="40" y="8" width="20" height="9" rx="2" fill="#a9784b" ${T}/>
+    <path d="M27 68Q50 60 73 68Q78 94 50 94Q22 94 27 68Z" fill="#8a5bd4" ${T}/>
+    <circle cx="39" cy="77" r="3" fill="#fff" opacity=".7"/>
+    <circle cx="60" cy="82" r="2" fill="#fff" opacity=".7"/></g>`,
+  kamehouse: `<g ${S}><path d="M14 48 50 20 86 48V88H14Z" fill="#f6d9a8" ${S}/><path d="M8 50 50 12 92 50Z" fill="#e85d75" ${S}/><rect x="38" y="62" width="24" height="26" fill="#7cc4e8" ${T}/><rect x="20" y="58" width="12" height="12" fill="#bfe3f0" ${T}/><path d="M8 90H92" ${S}/><circle cx="76" cy="30" r="5" fill="#f6c33b" ${T}/></g>`,
+  kunai: `<g ${S}><path d="M50 8Q38 30 50 48Q62 30 50 8Z" fill="#c9d3dc" ${S}/><path d="M50 48V82" stroke="#6b3d1c" stroke-width="8" stroke-linecap="round"/><path d="M50 48V82" stroke="#c98d55" stroke-width="3"/><circle cx="50" cy="90" r="8" fill="none" ${S}/></g>`,
+  mangabook: `<g ${S}><path d="M12 18Q32 10 50 24V90Q30 76 12 84Z" fill="#fff" ${S}/><path d="M88 18Q68 10 50 24V90Q70 76 88 84Z" fill="#f3f0e8" ${S}/><path d="M50 24V90" ${T}/><path d="M20 34h22M20 42h18M58 34h22M58 42h18" ${T}/><circle cx="32" cy="60" r="9" fill="#e85d75" ${T}/><path d="M60 66l10-12 10 12Z" fill="#7cc4e8" ${T}/></g>`,
+  animehair: `<g ${S}><path d="M18 78Q8 34 34 16Q50 2 66 16Q94 30 82 78L72 62 66 90 52 64 38 92 32 62Z" fill="#f2c33b" ${S}/><path d="M28 48Q42 36 50 48Q62 34 76 48" fill="none" stroke="#fff0a0" stroke-width="4" stroke-linecap="round"/><path d="M38 26 48 42M62 20 56 42" ${T}/></g>`,
+  pikachutail: `<g ${S}><path d="M28 94 40 72 30 58 48 48 40 30 58 18 58 38 76 48 66 62 80 76 66 94Z" fill="#f6c33b" ${S}/><path d="M58 18 78 8 78 30 58 38Z" fill="#8a5a30" ${T}/><path d="M42 70 62 62" fill="none" ${T}/></g>`,
+  pokedex: `<g ${S}><rect x="22" y="8" width="56" height="86" rx="7" fill="#e0453a" ${S}/><rect x="30" y="22" width="40" height="34" rx="3" fill="#bfe3f0" ${T}/><circle cx="50" cy="39" r="9" fill="#fff" ${T}/><circle cx="50" cy="39" r="4" fill="#e0453a"/><circle cx="34" cy="68" r="3" fill="#f6c33b"/><path d="M44 68H66M34 80H66" ${T}/><circle cx="50" cy="14" r="2" fill="#fff"/></g>`,
+  berry: `<g ${S}><path d="M50 36Q20 32 18 62Q18 92 50 94Q82 92 82 62Q80 32 50 36Z" fill="#e85d75" ${S}/><path d="M50 38Q38 18 24 22Q34 36 50 38Q62 16 78 22Q66 36 50 38Z" fill="#6dbb5a" ${T}/><path d="M50 38V28" ${T}/><circle cx="36" cy="58" r="3" fill="#fff" opacity=".7"/></g>`,
+  nintendostar: `<g ${S}><path d="M50 6 61 36 94 36 68 56 78 90 50 70 22 90 32 56 6 36 39 36Z" fill="#f6c33b" ${S}/><circle cx="42" cy="48" r="3" fill="#3a2a1e"/><circle cx="58" cy="48" r="3" fill="#3a2a1e"/><path d="M44 58Q50 64 56 58" fill="none" ${T}/></g>`,
+  minecrafttnt: `<g ${S}><rect x="16" y="20" width="68" height="70" fill="#e0453a" ${S}/><rect x="16" y="34" width="68" height="30" fill="#fff" ${T}/><path d="M26 42h48M26 56h48" stroke="#e0453a" stroke-width="3"/><text x="50" y="55" font-size="17" font-family="monospace" font-weight="bold" text-anchor="middle" fill="#e0453a">TNT</text><path d="M50 20V8" ${S}/><path d="M50 8l8-4" stroke="#f6c33b" stroke-width="4"/></g>`,
+  spaceship: `<g ${S}><path d="M50 8Q78 28 70 76H30Q22 28 50 8Z" fill="#c9d3dc" ${S}/><circle cx="50" cy="42" r="10" fill="#7cc4e8" ${T}/><path d="M30 60 12 82 34 78ZM70 60 88 82 66 78Z" fill="#e0453a" ${S}/><path d="M42 76 50 98 58 76Z" fill="#f6c33b" ${T}/><path d="M50 8V22" ${T}/></g>`,
+  headphones: `<g ${S}><path d="M18 58V44Q18 12 50 12Q82 12 82 44V58" fill="none" stroke="#3a3a3a" stroke-width="9" stroke-linecap="round"/><rect x="10" y="48" width="20" height="34" rx="7" fill="#7cc4e8" ${S}/><rect x="70" y="48" width="20" height="34" rx="7" fill="#e85d75" ${S}/><path d="M18 56v18M82 56v18" ${T}/></g>`,
+  sortinghat: `<g ${S}><path d="M12 82Q50 66 88 82Q90 94 50 94Q10 94 12 82Z" fill="#6b4b35" ${S}/><path d="M26 78Q34 48 40 20Q48 2 70 12Q56 20 62 42Q66 64 78 78Z" fill="#795a3e" ${S}/><path d="M34 58Q48 52 62 58" fill="none" stroke="#b5824f" stroke-width="4"/><path d="M40 32q8 4 14 0M52 42q8-4 14 0" fill="none" ${T}/></g>`,
+  goldensnitch: `<g ${S}><circle cx="50" cy="50" r="17" fill="#f6c33b" ${S}/><path d="M34 46Q12 20 8 38Q12 58 34 54M66 46Q88 20 92 38Q88 58 66 54" fill="#fff" stroke="#c9d3dc" stroke-width="2.5" stroke-linejoin="round"/><path d="M50 33V67M36 50H64" ${T}/><circle cx="44" cy="44" r="3" fill="#fff"/></g>`,
+  hogwartsletter: `<g ${S}><rect x="16" y="22" width="68" height="60" fill="#f3d9b1" ${S}/><path d="M16 22 50 52 84 22" fill="#ead0a4" ${S}/><circle cx="50" cy="56" r="10" fill="#e0453a" ${T}/><path d="M44 56h12M50 50v12" stroke="#f6c33b" stroke-width="2.5"/><path d="M26 70h48" stroke="#b5824f" stroke-width="2"/></g>`,
+  elvenleaf: `<g ${S}><path d="M50 8Q88 26 78 62Q68 88 24 94Q12 50 50 8Z" fill="#8fc75a" ${S}/><path d="M50 8Q46 52 24 94M50 8Q58 42 78 62M50 38 34 48M48 58 66 54M38 76 58 70" fill="none" stroke="#4f8a45" stroke-width="2.5"/><circle cx="50" cy="8" r="3" fill="#f6c33b"/></g>`,
+  hobbitpipe: `<g ${S}><path d="M18 72Q18 54 36 54H62Q76 54 76 66Q76 76 62 76H36" fill="none" stroke="#9a6a44" stroke-width="10" stroke-linecap="round"/><path d="M62 54V30Q62 20 74 20H82Q90 20 90 32V54" fill="#b5824f" ${S}/><path d="M82 20Q94 8 86 4" fill="none" stroke="#9fb5c8" stroke-width="3" stroke-linecap="round"/><path d="M18 72H36" ${T}/></g>`,
+  spidermanMask: `<g ${S}><path d="M50 10Q15 10 18 48Q20 82 50 92Q80 82 82 48Q85 10 50 10Z" fill="#e0443e" ${S}/><path d="M50 12V88M20 42Q50 50 80 42M26 24 50 42 74 24M26 70 50 52 74 70" fill="none" ${T}/><path d="M24 48Q38 36 48 50Q36 62 24 48ZM76 48Q62 36 52 50Q64 62 76 48Z" fill="#fff" ${S}/></g>`,
+  batSignal: `<g ${S}><path d="M50 10 58 34 86 24 72 48 90 66 62 64 50 90 38 64 10 66 28 48 14 24 42 34Z" fill="#f6c33b" ${S}/><path d="M30 49Q38 37 48 46Q50 48 50 50Q52 48 54 46Q64 37 70 49Q72 62 50 72Q28 62 30 49Z" fill="#292929"/></g>`,
+  captainShield: `<g ${S}><circle cx="50" cy="50" r="42" fill="#d9433d" ${S}/><circle cx="50" cy="50" r="30" fill="#fff" ${T}/><circle cx="50" cy="50" r="19" fill="#2773b9" ${T}/><path d="M50 34 54 45 66 45 56 52 60 64 50 57 40 64 44 52 34 45 46 45Z" fill="#fff"/></g>`,
+  ironManHelmet: `<g ${S}><path d="M22 20 50 8 78 20 84 58 50 92 16 58Z" fill="#c83c35" ${S}/><path d="M34 30 50 20 66 30 72 60 50 78 28 60Z" fill="#e8b33e" ${T}/><path d="M29 46 45 43 41 52 29 54ZM71 46 55 43 59 52 71 54Z" fill="#9de5f2"/><path d="M38 66H62" ${T}/></g>`,
+  wonderWomanTiara: `<g ${S}><path d="M14 68Q50 90 86 68L78 38 50 50 22 38Z" fill="#e7b33c" ${S}/><path d="M50 12 58 42 50 54 42 42Z" fill="#e0443e" ${T}/><circle cx="50" cy="29" r="5" fill="#fff"/></g>`,
+  greenLantern: `<g ${S}><path d="M35 18H65L72 34 65 82H35L28 34Z" fill="#4a9c60" ${S}/><path d="M35 40H65V68H35Z" fill="#fff" ${T}/><circle cx="50" cy="54" r="10" fill="#4a9c60"/><path d="M50 10V18" ${S}/></g>`,
+  deathNote: `<g ${S}><path d="M20 10H80V90H20Z" fill="#242424" ${S}/><path d="M28 18H72V82H28Z" fill="#292929" ${T}/><text x="50" y="49" text-anchor="middle" font-size="12" font-family="serif" fill="#eee">DEATH</text><text x="50" y="64" text-anchor="middle" font-size="12" font-family="serif" fill="#eee">NOTE</text></g>`,
+  attackTitanKey: `<g ${S}><circle cx="50" cy="50" r="20" fill="none" stroke="#c8a65a" stroke-width="7"/><path d="M50 70V94M50 80H68V90H50" ${S}/><path d="M50 12V30M40 20H60" ${T}/></g>`,
+  alchemyCircle: `<g ${S}><circle cx="50" cy="50" r="39" fill="none" stroke="#c95b4c" stroke-width="2.5"/><circle cx="50" cy="50" r="29" fill="none" stroke="#c95b4c" stroke-width="2"/><path d="M50 12 84 70H16Z M16 30H84 M28 70 72 30" fill="none" stroke="#c95b4c" stroke-width="2"/><circle cx="50" cy="50" r="7" fill="none" stroke="#c95b4c" stroke-width="2"/></g>`,
+  nezukoBamboo: `<g ${S}><rect x="25" y="15" width="50" height="70" rx="8" fill="#77a65b" ${S}/><path d="M25 32H75M25 58H75" ${T}/><path d="M30 15 70 85M70 15 30 85" stroke="#d9e5bd" stroke-width="3"/><path d="M30 50H70" stroke="#e6c6a0" stroke-width="8"/></g>`,
+  narutoHeadband: `<g ${S}><path d="M10 38Q50 20 90 38L86 65Q50 50 14 65Z" fill="#272d36" ${S}/><rect x="32" y="32" width="36" height="29" rx="5" fill="#b6c3cc" ${T}/><path d="M43 44Q55 34 60 45Q55 54 45 49Q55 49 56 43" fill="none" stroke="#4b555f" stroke-width="2.5"/></g>`,
+  gundamHead: `<g ${S}><path d="M25 28 50 10 75 28 70 76 50 91 30 76Z" fill="#e9e9e9" ${S}/><path d="M25 30 12 10 37 22M75 30 88 10 63 22" fill="#e9c23c" ${S}/><path d="M31 43 69 43 65 58 35 58Z" fill="#2779b8" ${T}/><path d="M50 57V80M38 70H62" ${T}/><path d="M44 22 50 34 56 22" fill="#e0443e"/></g>`,
+  gameboy: `<g ${S}><rect x="20" y="8" width="60" height="84" rx="7" fill="#a7a3b5" ${S}/><rect x="27" y="18" width="46" height="34" rx="3" fill="#647d6b" ${T}/><path d="M36 68H49V74H36ZM31 63V79H37" fill="#333" ${S}/><circle cx="64" cy="70" r="6" fill="#bc4b5a"/><circle cx="54" cy="82" r="4" fill="#555"/></g>`,
+  pacman: `<g ${S}><path d="M50 50 85 28A40 40 0 1 0 85 72Z" fill="#f6d33c" ${S}/><circle cx="55" cy="29" r="4" fill="#222"/></g>`,
+  spaceInvader: `<g ${S}><path d="M22 24H38V14H46V24H54V14H62V24H78V38H86V62H70V72H60V62H40V72H30V62H14V38H22Z" fill="#66b86d" ${S}/><path d="M30 38H38M62 38H70" stroke="#222" stroke-width="5"/><path d="M30 72V84M70 72V84" ${T}/></g>`,
+  sonicRing: `<g ${S}><circle cx="50" cy="50" r="34" fill="none" stroke="#f6c33b" stroke-width="12"/><circle cx="50" cy="50" r="21" fill="none" stroke="#ffe99b" stroke-width="3"/></g>`,
+  triforceBlock: `<g ${S}><path d="M50 10 72 48H28Z M28 48 50 86H6Z M72 48 94 86H50Z" fill="#e9c23c" ${S}/><path d="M50 10 72 48H28Z" fill="#f5d76e"/><path d="M28 48 50 86H6Z" fill="#e3b83c"/><path d="M72 48 94 86H50Z" fill="#f0cc53"/></g>`,
+  portalGun: `<g ${S}><path d="M25 30 75 30 82 58 18 58Z" fill="#d6dce2" ${S}/><rect x="40" y="58" width="20" height="28" rx="5" fill="#6f7d8d" ${S}/><circle cx="50" cy="42" r="13" fill="#f0a4e7" ${T}/><path d="M20 24 34 30M80 24 66 30" ${T}/></g>`,
+  arcadeStick: `<g ${S}><rect x="15" y="26" width="70" height="60" rx="8" fill="#383b4a" ${S}/><rect x="25" y="36" width="50" height="28" rx="3" fill="#5b8eab" ${T}/><path d="M38 72V58" stroke="#dce2e7" stroke-width="5" stroke-linecap="round"/><circle cx="38" cy="55" r="7" fill="#e0443e"/><circle cx="62" cy="72" r="6" fill="#e0443e"/><circle cx="76" cy="72" r="6" fill="#f1c342"/></g>`,
+  tardis: `<g ${S}><rect x="26" y="8" width="48" height="84" fill="#315c99" ${S}/><rect x="33" y="28" width="34" height="55" fill="#e9edf2" ${T}/><path d="M50 28V83M33 55H67M33 38H67M33 70H67" stroke="#315c99" stroke-width="3"/><rect x="44" y="12" width="12" height="8" fill="#dcecf7" ${T}/><rect x="31" y="4" width="38" height="6" fill="#242a35" ${S}/><circle cx="50" cy="23" r="2" fill="#f6d33c"/></g>`,
+  fluxCapacitor: `<g ${S}><path d="M25 18H75V82H25Z" fill="#dce3e9" ${S}/><path d="M50 18V35L32 55M50 35 68 55M50 35V66" fill="none" stroke="#e0443e" stroke-width="5" stroke-linecap="round"/><path d="M32 55V70M68 55V70M50 66V78" stroke="#e0443e" stroke-width="5"/><circle cx="50" cy="35" r="5" fill="#f6c33b"/></g>`,
+  starTrekBadge: `<g ${S}><path d="M50 8 88 30 75 85H25L12 30Z" fill="#e9c23c" ${S}/><path d="M50 23 68 40 50 72 32 40Z" fill="#fff" ${T}/><path d="M50 31V62" stroke="#c5a342" stroke-width="3"/></g>`,
+  alienEgg: `<g ${S}><path d="M50 8Q83 14 78 58Q74 90 50 94Q26 90 22 58Q17 14 50 8Z" fill="#a3b78a" ${S}/><path d="M28 42Q50 30 72 42M25 58Q50 46 75 58M34 76Q50 68 66 76" fill="none" stroke="#526c51" stroke-width="3"/><path d="M50 8V28" ${T}/></g>`,
+  droid: `<g ${S}><circle cx="50" cy="50" r="34" fill="#dce1e6" ${S}/><path d="M20 42H80M24 59H76" ${T}/><circle cx="50" cy="30" r="10" fill="#4184a8" ${T}/><circle cx="34" cy="50" r="5" fill="#e0443e"/><circle cx="66" cy="50" r="5" fill="#e9c23c"/><path d="M38 76 30 90M62 76 70 90" ${T}/></g>`,
+  pokeballPlus: `<g ${S}><circle cx="50" cy="50" r="38" fill="#fff" ${S}/><path d="M12 50H88A38 38 0 0 1 12 50Z" fill="#e0443e"/><path d="M12 50H88" stroke="#333" stroke-width="5"/><circle cx="50" cy="50" r="11" fill="#fff" stroke="#333" stroke-width="4"/></g>`,
+  potionFlask: `<g ${S}><path d="M39 10H61V32L78 68Q84 88 64 90H36Q16 88 22 68L39 32Z" fill="#d6e5ed" ${S}/><path d="M30 64Q50 54 70 64L78 79Q75 88 64 88H36Q24 88 22 79Z" fill="#8e65c6"/><path d="M39 10H61M39 24H61" ${T}/><path d="M42 73Q50 67 58 73" fill="none" stroke="#d9c5fa" stroke-width="3"/></g>`,
+  spellbook: `<g ${S}><path d="M18 15H75Q84 15 84 25V86H24Q18 86 18 78Z" fill="#694c9c" ${S}/><path d="M24 24H76V78H24Z" fill="#f3e6c4" ${T}/><path d="M50 34 55 47 68 52 55 57 50 70 45 57 32 52 45 47Z" fill="#b38cdb"/><path d="M26 78H80" ${T}/></g>`,
+  mimicChest: `<g ${S}><rect x="15" y="42" width="70" height="43" rx="7" fill="#8e5937" ${S}/><path d="M15 42Q15 15 50 15Q85 15 85 42Z" fill="#b47a47" ${S}/><path d="M15 42H85M50 42V85" ${T}/><path d="M35 55 42 62 50 55 58 62 65 55" fill="none" stroke="#fff" stroke-width="3"/><path d="M35 74 42 68 50 74 58 68 65 74" fill="none" stroke="#fff" stroke-width="3"/></g>`,
+  crystalBall: `<g ${S}><circle cx="50" cy="45" r="33" fill="#9a8bc8" ${S}/><path d="M28 50Q38 20 61 26Q78 30 72 53Q62 74 40 67Z" fill="#d7d0f5" opacity=".65"/><path d="M28 77H72L82 89H18Z" fill="#8c684c" ${S}/><circle cx="40" cy="38" r="5" fill="#fff" opacity=".7"/></g>`,
+  dragonEgg: `<g ${S}><path d="M50 8Q83 30 76 66Q72 92 50 94Q28 92 24 66Q17 30 50 8Z" fill="#4b8eaa" ${S}/><path d="M50 12 42 34 55 43 38 60 50 88M50 12 60 30 48 43 64 59 50 88" fill="none" stroke="#c3e0e7" stroke-width="3"/><path d="M28 48 40 44M60 44 72 48" ${T}/></g>`,
+  treasureMap: `<g ${S}><path d="M15 20 35 12 65 20 85 12V80L65 88 35 80 15 88Z" fill="#e7c58d" ${S}/><path d="M35 12V80M65 20V88" ${T}/><path d="M28 48Q40 30 54 50T72 45" fill="none" stroke="#9a7040" stroke-width="3" stroke-dasharray="4 3"/><path d="M55 54 62 40 69 54Z" fill="#e0443e"/></g>`,
+  spiderWeb: `<g ${S}><path d="M50 10V90 M10 50H90 M22 22L78 78 M78 22L22 78 M50 10L22 22L10 50L22 78L50 90L78 78L90 50L78 22Z M50 10L50 50L78 22 M90 50L50 50L78 78 M50 90L50 50L22 78 M10 50L50 50L22 22" ${T}/></g>`,
+  superheroEmblem: `<g ${S}><path d="M50 10L88 25L82 70L50 90L18 70L12 25Z" ${T}/><path d="M50 25L58 43L77 43L62 55L68 75L50 63L32 75L38 55L23 43L42 43Z" ${T}/></g>`,
+  comicBubble: `<g ${S}><path d="M15 18Q15 10 25 10H75Q85 10 85 20V62Q85 72 75 72H45L25 90V72H25Q15 72 15 62Z" ${T}/><path d="M35 40L43 28L50 42L58 28L66 40" ${T}/></g>`,
+  kryptonite: `<g ${S}><path d="M50 8L76 25L85 57L60 88L28 80L12 50L24 20Z" ${T}/><path d="M50 8L48 47L85 57 M48 47L28 80 M48 47L12 50" ${T}/></g>`,
+  sailorMoonCompact: `<g ${S}><circle cx="50" cy="50" r="34" ${T}/><path d="M50 16V84 M16 50H84 M27 27L73 73 M73 27L27 73" ${T}/><path d="M50 30L55 43L69 44L58 53L62 67L50 59L38 67L42 53L31 44L45 43Z" ${T}/></g>`,
+  kunaiStar: `<g ${S}><path d="M50 10L59 37L87 25L68 50L87 75L59 63L50 90L41 63L13 75L32 50L13 25L41 37Z" ${T}/><circle cx="50" cy="50" r="8" ${T}/></g>`,
+  mangaPanel: `<g ${S}><rect x="14" y="10" width="72" height="80" rx="3" ${T}/><path d="M14 52H86 M50 10V52 M50 52L35 90 M50 52L86 70" ${T}/><circle cx="32" cy="30" r="9" ${T}/><path d="M60 25L77 18 M60 34L78 29 M60 43L76 40" ${T}/></g>`,
+  animeSparkles: `<g ${S}><path d="M50 8L57 39L88 50L57 57L50 88L43 57L12 50L43 39Z" ${T}/><path d="M78 10L82 23L95 27L82 31L78 44L74 31L61 27L74 23Z M20 68L24 78L34 82L24 86L20 96L16 86L6 82L16 78Z" ${T}/></g>`,
+  nintendoController: `<g ${S}><path d="M22 35Q10 35 10 52L14 75Q17 88 28 80L42 65H58L72 80Q83 88 86 75L90 52Q90 35 78 35Z" ${T}/><path d="M28 45V63 M19 54H37" ${T}/><circle cx="68" cy="49" r="4" ${T}/><circle cx="78" cy="60" r="4" ${T}/></g>`,
+  pixelHeart: `<g ${S}><path d="M25 20H40V30H50V20H75V35H85V60H75V75H60V85H40V75H25V60H15V35H25Z" ${T}/></g>`,
+  tetrisBlock: `<g ${S}><rect x="15" y="15" width="25" height="25" ${T}/><rect x="40" y="15" width="25" height="25" ${T}/><rect x="65" y="15" width="25" height="25" ${T}/><rect x="40" y="40" width="25" height="25" ${T}/></g>`,
+  sonicShoes: `<g ${S}><path d="M15 58Q30 58 40 40L54 48Q64 58 83 58Q91 58 90 72H15Z" ${T}/><path d="M35 68H80 M45 52L57 59 M40 40L53 45" ${T}/></g>`,
+  rubiksCube: `<g ${S}><path d="M50 10L88 30V72L50 92L12 72V30Z" ${T}/><path d="M50 10V92 M12 30L88 72 M88 30L12 72 M12 51L50 71L88 51" ${T}/></g>`,
+  hologram: `<g ${S}><path d="M50 12L20 72H80Z" ${T}/><path d="M20 72L50 88L80 72 M32 54H68 M38 40H62" ${T}/><circle cx="50" cy="30" r="6" ${T}/></g>`,
+  satellite: `<g ${S}><rect x="38" y="38" width="24" height="24" rx="4" ${T}/><path d="M38 44L20 26L10 36L28 54 M62 56L80 74L90 64L72 46 M50 38V20 M50 62V80" ${T}/><path d="M10 20L20 10L30 20L20 30Z M70 80L80 70L90 80L80 90Z" ${T}/></g>`,
+  robotAntenna: `<g ${S}><rect x="20" y="28" width="60" height="55" rx="12" ${T}/><path d="M50 28V15 M42 15H58" ${T}/><circle cx="38" cy="50" r="5" ${T}/><circle cx="62" cy="50" r="5" ${T}/><path d="M38 68H62" ${T}/></g>`,
+  blackHole: `<g ${S}><ellipse cx="50" cy="50" rx="40" ry="18" transform="rotate(-25 50 50)" ${T}/><ellipse cx="50" cy="50" rx="17" ry="29" transform="rotate(-25 50 50)" ${T}/><circle cx="50" cy="50" r="12" ${T}/></g>`,
+  cyberChip: `<g ${S}><rect x="25" y="25" width="50" height="50" rx="6" ${T}/><rect x="37" y="37" width="26" height="26" ${T}/><path d="M37 10V25 M50 10V25 M63 10V25 M37 75V90 M50 75V90 M63 75V90 M10 37H25 M10 50H25 M10 63H25 M75 37H90 M75 50H90 M75 63H90" ${T}/></g>`,
+  fairyWings: `<g ${S}><path d="M48 48Q10 5 15 50Q18 75 48 53 M52 48Q90 5 85 50Q82 75 52 53 M48 55Q20 45 25 80Q35 92 49 60 M52 55Q80 45 75 80Q65 92 51 60" ${T}/><path d="M50 35V75 M44 42L50 50L56 42" ${T}/></g>`,
+  wizardHat: `<g ${S}><path d="M20 78Q50 65 80 78L88 86H12Z" ${T}/><path d="M30 73L50 12L72 73Z" ${T}/><path d="M42 48L58 48 M50 35L54 42L62 43L56 48L58 56L50 52L43 56L45 48L39 43L47 42Z" ${T}/></g>`,
+  dragonClaw: `<g ${S}><path d="M20 80Q25 60 35 45L45 20L52 42L62 15L67 44L80 28L78 55Q75 75 55 85Z" ${T}/><path d="M35 45L45 55L55 48L67 55L78 55" ${T}/></g>`,
+  enchantedKey: `<g ${S}><circle cx="30" cy="35" r="18" ${T}/><circle cx="30" cy="35" r="7" ${T}/><path d="M45 48L82 85 M65 68L75 58 M75 78L85 68" ${T}/><path d="M30 5V13 M5 35H13 M30 57V65 M52 35H60" ${T}/></g>`,
+  crystalSword: `<g ${S}><path d="M50 8L68 38L50 70L32 38Z" ${T}/><path d="M50 8V70 M32 38H68 M50 70V88 M35 88H65 M42 78L58 78" ${T}/></g>`,
+  filmReel: `<g ${S}><circle cx="50" cy="50" r="38" ${T}/><circle cx="50" cy="50" r="12" ${T}/><circle cx="50" cy="25" r="8" ${T}/><circle cx="72" cy="42" r="8" ${T}/><circle cx="64" cy="70" r="8" ${T}/><circle cx="35" cy="72" r="8" ${T}/><circle cx="27" cy="42" r="8" ${T}/></g>`,
+  clapperboard: `<g ${S}><path d="M15 35H85V85H15Z" ${T}/><path d="M15 35L20 15H90L85 35Z" ${T}/><path d="M30 15L40 35 M55 15L65 35 M80 15L90 35 M25 55H75 M25 68H60" ${T}/></g>`,
+  retroCassette: `<g ${S}><rect x="10" y="22" width="80" height="56" rx="8" ${T}/><rect x="22" y="32" width="56" height="23" rx="4" ${T}/><circle cx="36" cy="44" r="7" ${T}/><circle cx="64" cy="44" r="7" ${T}/><path d="M30 68H70 M40 78L45 68 M60 78L55 68" ${T}/></g>`,
+  vinylRecord: `<g ${S}><circle cx="50" cy="50" r="39" ${T}/><circle cx="50" cy="50" r="25" ${T}/><circle cx="50" cy="50" r="8" ${T}/><path d="M50 11V25 M75 50H89 M50 75V89 M11 50H25" ${T}/></g>`,
+  mysteryBox: `<g ${S}><path d="M15 32L50 12L85 32V75L50 90L15 75Z" ${T}/><path d="M15 32L50 52L85 32 M50 52V90 M35 22L68 42 M50 52L68 42" ${T}/><path d="M50 58V72 M50 78V80" ${T}/></g>`,
 };
 
 /** Doodle that may be drawn in the sky or far away: lighter outline. */
