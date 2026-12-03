@@ -378,10 +378,93 @@ const GREET: Record<string, string> = {
   MX: '¡hola México!', AR: '¡hola Argentina!', US: 'howdy!', CA: 'hello / bonjour, Canada!', EG: 'salaam!', MA: 'salaam!',
   KE: 'jambo!', TZ: 'jambo!', ZA: 'howzit!', AU: "g'day mate!", NZ: 'kia ora!', IL: 'shalom!',
 };
+// Fun lines, mixed with the ones about the situation. {to} {from} {country} {km} are filled in.
 const DUCK_LINES = [
   'left foot, right foot, left foot…', 'tiny legs, big world', 'do ducks get blisters?', 'I should have packed more bread',
   'who needs a map anyway', 'photo for the album!', "today's goal: don't get lost", 'honk honk', 'living my best duck life',
   'small steps, big adventure', 'I am speed (4.8 km/h)', 'collecting facts, one city at a time', 'waddle waddle waddle',
+];
+const DUCK_PUNS = [
+  'what the duck is going on?', "I'm on a roll… a bread roll", 'just winging it', "don't ruffle my feathers",
+  'keep calm and waddle on', 'water you looking at?', 'this trip is quackers', 'a duck-tour, literally', 'feather forecast: fabulous',
+  "I'm not lost, I'm on a duck-tour", 'quack-tastic views', 'egg-cellent progress', 'fowl weather? never heard of it',
+  'bill me later', 'mallard-ly adjusted', 'duck, duck, goes!', 'quack of all trades', 'beak performance',
+  'the early duck gets the bread', 'in-quack-ible journey', 'let it bill, let it bill', 'feeling down? I have plenty',
+  'duck-umentary in progress', 'quack-packing through {country}', 'my GPS says: quack', 'web-footed and fancy-free',
+  'nothing can quack my spirit', 'ducking awesome', 'get your ducks in a row', 'a waddle a day keeps the boredom away',
+  'water off a duck\'s back', 'pond-ering the meaning of life', 'bread-y or not, here I come', 'what a quack-cident',
+  'duck-ling-ering in {country}', 'I paddle, therefore I am', 'emotional support duck, on tour', 'certified good duck',
+  'quack quack, that\'s my whole review', 'small duck, big dreams', 'fluff-powered since day one', 'one small step for a duck…',
+  'tail feathers: shaking', 'putting the "waddle" in "worldwide"', 'not a goose. please.', 'beak to the wind',
+  'I came, I saw, I quacked', 'quackers about {to}', 'ruffled but unstoppable', 'feathers up, beak forward',
+  'quack-ing on with my journey', "duck it, let's go", "I'm a fowl-time traveller", 'webbed it, nailed it', 'this is un-beak-lievable', "having a quackin' good time", 'my favourite exercise? the duck-walk', 'down for anything', "I'm kind of a big deal… for a duckling", 'beak-ause I can', "don't be a bird-brain, bring snacks", 'eggs-ploring {country}', 'feather-weight champion of walking', "I'm on cloud quack", "what's up, duck?", 'quack-ademy award for best walk', 'duck-licious scenery', 'toe-tally webbed out', 'hatch a plan, then waddle', 'ready, set, waddle!', "that's quack-a-licious", 'pond-erful day', "ducktor's orders: keep walking", 'a little bit quackers, a lot adventurous', 'talk to the wing', 'feather by feather, mile by mile', 'go big or go to the pond', "quack-ity quack, don't look back", "who's a good duck? me", 'bill-ieve in yourself', 'the quack-est route to {to}', 'goose bumps? no, duck bumps', 'paddle-ing through life', 'I fluff, therefore I am', 'plumage on point', 'egg-stra miles today', 'wing it till you make it', "I'm just a duck, standing on a road, asking for bread", 'be the duck you want to see in the world',
+  "duck yeah!", "this road is un-fowl-gettable", "I'm feeling eggs-tra today", "totally quacked up", "a beak-utiful day", "feathered and fearless", "don't count your ducklings before they hatch", "sitting duck? no, walking duck", "lucky duck, that's me", "the quack is back", "just ducky", "odd duck, proud of it", "duck and roll", "quack attack!", "what a time to be a duck", "leader of a pack of one", "no fowl play here", "duckin' and divin' through {country}", "mallard of the road", "breadwinner? I wish", "I'm bill-ding character", "quack heads unite", "for the love of ducks", "beaking news: still walking", "I'm a real fowl-lower of the road", "talons? no. webs.", "coast to coast, quack to quack", "dabbling in adventure", "out of my shell and onto the road", "ducky see, ducky do", "such a quack-tivity", "fowl-ow your dreams", "quack-ward but lovable", "waddle you doing today?", "my plans? quack-ually none", "I'm egg-cited for {to}", "there's no place like foam", "no duck left behind", "whale hello there… wait, wrong animal", "duck tales, chapter {km}",
+  "quack to basics", "I'm on a quack-mission", "born to waddle", "a fowl lot of fun", "feather report: sunny vibes", "eggs-actly where I want to be", "quack-o-meter: maximum", "duck-tastic voyage", "plucky and lucky", "bill of rights: right to snacks", "waddle on, waddle off", "quackers for {country}", "duckin' amazing", "hatched for adventure", "my beak's on the prize", "a quack in time saves nine", "feeling quacky", "what's quackin', {country}?", "drake it till you make it", "all ducks on deck", "the duck stops here (not really)", "in the duck of time", "quack-tually having fun", "bring me bread or bring me nothing", "rubber duck? no, road duck", "nice quack!", "yolk's on you", "beak boss", "pond life? road life", "quack and forth", "duckumentary, season 2", "eggs-istential walk", "feather-ly fine, thanks", "no quack-tions asked",
+];
+const NERD_LINES = [
+  'may the flock be with you', 'to boldly waddle where no duck has waddled before', 'one does not simply waddle into {to}',
+  "it's dangerous to go alone. take bread", 'this is the waddle', 'I\'ll be back… with bread', 'Houston, we have a puddle',
+  'winter is coming. pack a scarf', 'all your bread are belong to us', 'achievement unlocked: {km} km to go', 'loading next city… 99%',
+  'the duck abides', 'resistance is futile. so is stopping', 'I am inevitab-, I mean, on my way', 'not all who waddle are lost',
+  'my precious… breadcrumb', 'level up: new country!', 'press Q to quack', 'save point reached', 'side quest: find snacks',
+  'a wild city appears!', 'it\'s super effective!', 'insert coin to continue', 'respawning in {to}', 'quack to the future',
+  'ducks assemble!', 'one ring to quack them all', 'the cake is a lie. the bread is real', 'game over? never. continue!',
+  'set phasers to waddle', 'elementary, my dear duckling', 'there\'s no place like {to}', 'live long and paddle',
+  'with great feathers comes great responsibility', 'experience points: +1 city', 'speedrun any%: {from} to {to}',
+  "it's-a me, Kugo!", 'the answer is 42 (km?)', 'achievement unlocked: tiny legs of steel', 'new side quest: say hi to a cow', 'hey, listen! the next city is {to}', 'you shall not pass… without quacking', 'I solemnly swear I am up to some waddling', 'by the power of breadcrumbs!', 'the truth is out there (somewhere near {to})', "beam me up, I'll walk instead", "it's a trap! no, it's a road", 'loading… please wait while the duck waddles', 'tutorial complete. open world unlocked', 'critical hit: one more step', 'you have died of dysentery. jk, still walking', 'fast travel disabled. walking it is', 'autosave: {from} → {to}', "a duck has no name. just kidding, it's Kugo", 'plot twist: the real treasure was the waddles we made', 'error 404: snacks not found', 'ctrl+Z the rain please', 'sudo make me a sandwich', 'hello world, I mean hello {country}', 'I know kung-fu. I mean, kung-flu-ff', 'warp pipe not found, walking instead', 'duck-ception: a duck dreaming of walking', "I'm in the matrix and it's full of bread", "gotta waddle 'em all", 'ready player duck', 'hold my bread',
+  "I'll get you, my pretty… bread", "I have a bad feeling about this puddle", "why so serious? just waddle", "keep the change, ya filthy pigeon", "are you not entertained?", "you can't handle the waddle!", "to infinity and the next town!", "I see waddling people", "here's quacking at you, kid", "show me the bread!", "say hello to my little friend: the breadcrumb", "inventory: 0 bread, 100 hope", "you require more breadcrumbs", "quest log updated", "boss fight: that big hill", "combo x{km}!", "player 2 has entered the game", "bonus level: {country}", "map unlocked: {country}", "NPC said hi to me!", "high score: still walking", "respawn point: {from}", "patch notes: legs slightly faster", "checkpoint reached!", "running on duck.exe", "the duck is strong with this one", "a long time ago, in a pond far, far away…", "there is no spoon, only beak", "I aim to misbehave (and waddle)", "clever girl… no, clever duck", "winter is here. scarf equipped",
+  "it's over 9000! (steps)", "press start to waddle", "you've been quacked", "the force is with my feet", "this is fine. (it's raining)", "I'm the captain now", "engage! (walking mode)", "duck. james duck.", "the duck knight rises", "yer a duck, Kugo", "my spidey sense says: snacks", "is this a JRPG? so much walking", "achievement: touched grass", "speedrun failed: stopped for flowers", "new item: shiny pebble", "loot: one feather", "XP bar: almost full", "ping: 4.8 km/h", "404: brakes not found", "git push origin waddle", "while (alive) { walk(); }", "if (lost) { quack(); }", "// TODO: arrive in {to}", "rubber duck debugging, in person", "have you tried turning the road off and on?", "cache cleared, ready to walk", "firmware update: extra fluff", "Wi-Fi? no. Waddle-Fi", "404 hills not found. oh wait", "beep boop, I am a duck", "fear is the mind-killer, bread is the cure",
+];
+const TRAVEL_LINES = [
+  'the journey is the destination', 'wander more, waddle often', 'collect moments, not breadcrumbs', 'passport: one feather',
+  'postcard from the road', 'I packed light: zero bags', 'travel tip: always bring snacks', 'next stop: adventure',
+  'the world is a book and I\'m on page {km}', 'road trip, duck style', 'are we there yet? are we there yet?', 'stretch break? no, keep going',
+  'my feet have seen things', 'adventure is out there', 'say yes to new cities', 'lost in {country}, happily',
+  'slow travel, the duck way', 'every road leads somewhere', 'wish you were here', 'home is where the pond is',
+  'souvenir: one memory, slightly damp', 'the best views come after the longest waddles', 'I left Venice for this?! (yes, worth it)',
+  'mile 1, mile 2, mile… quack', 'travel journal: still walking', 'the open road is calling', 'tourist mode: activated',
+  'checking out the local bread scene', 'it\'s not a detour, it\'s scenic', 'hydrate! (easy for a duck)', 'sunrise to sunset, step by step',
+  'jet lag? I walk, so no', 'checking into a hotel called "under a tree"', "today's itinerary: walk. tomorrow: walk.", 'travelling light: just feathers', 'every step is a postcard', 'new city, new snacks', "I don't need a car, I have feet", 'locals are friendly here', 'got lost? no, found a shortcut', 'free walking tour, guide: me', 'my map has crumbs on it', 'leave only footprints (tiny ones)', "one day I'll write a guidebook", 'five stars for this road', 'walking is my cardio', 'scenic route, always', 'backpack status: imaginary', 'border-hopping is my hobby', "my only ticket: my own two feet", 'next postcard coming soon', '{km} km. no big deal', 'I collect stamps. postage stamps. ok, city stamps', 'dear diary: walked. was cute.', 'life update: still walking to {to}', 'exploring {country} one waddle at a time', 'my feet: tired. my heart: full', 'vacation mode: permanent', 'plan: none. vibe: excellent', 'travel buddy wanted (must like bread)', "there's always another hill", 'the map said "short walk". the map lied',
+  "today's view brought to you by my feet", "the road keeps going, so do I", "I'm not slow, I'm sightseeing", "every town has a story", "bonjour, ciao, hallo, quack", "miles of smiles", "taking the long way, on purpose", "wanderlust: maximum", "pack your curiosity", "the best souvenir is a good story", "small duck, long road", "I came for the views, stayed for the snacks", "nomad duck life", "my favourite place? the next one", "stepping into {country}", "walking tour of {country}: in progress", "feet: 1, distance: 0… almost", "sunsets taste better after a long walk", "one more town on the list", "new horizon unlocked", "travel slow, see more", "postcards are just tweets for grandmas", "adventure level: high", "checking in from the middle of nowhere", "road snacks: essential", "keep walking, keep wondering", "cartographer duck at work", "back on the road… again", "what's around the next corner?", "I'll stop when I see the sea. maybe",
+  "today's mission: next town", "walking is my love language", "I'd walk a few hundred more km (maybe)", "my compass points to snacks", "rain or shine, I waddle", "new road, who dis?", "one more step for duckkind", "exploring at the speed of duck", "adventure awaits around the bend", "check-in: still on the road", "kilometre {km} to go, vibes intact", "the best GPS is curiosity", "part of my heart stayed in {from}", "wander, wonder, waddle", "fresh air, fresh feathers", "dawn walker, dusk talker", "walking tours are free if you're a duck", "every hill is a new view", "postcards incoming", "I take the road less waddled", "sights seen: many. snacks eaten: few", "next chapter: {to}", "{country}, you're beautiful", "footprints across {country}", "walking makes the world bigger",
+];
+const DUCK_FACTS = [
+  'fun fact: duck feathers are waterproof (preening oil!)', 'fun fact: ducks can sleep with one eye open',
+  'fun fact: ducklings follow the first thing they see', 'fun fact: a group of ducks on water is called a raft',
+  'fun fact: ducks have three eyelids', 'fun fact: ducks live on every continent except Antarctica',
+  'fun fact: male ducks are called drakes', 'fun fact: ducks waddle because their legs sit far back',
+  'fun fact: ducks can see almost all the way around', 'fun fact: a duck\'s quack does echo',
+  'fun fact: ducklings can swim on their first day', 'fun fact: some ducks migrate thousands of km',
+  'fun fact: warm blood heats the cold blood going to a duck\'s feet', 'fun fact: duck bills have tiny ridges to filter food',
+  'real talk: bread isn\'t great for ducks. peas and oats are!', 'fun fact: some ducks fly faster than cars on a city street',
+  "fun fact: ducks have waterproof feathers thanks to a gland near the tail", "fun fact: ducklings are covered in soft down", "fun fact: duck eggs are bigger than chicken eggs", "fun fact: a group of ducks can also be called a paddling", "fun fact: ducks moult and can't fly for a few weeks each year", "fun fact: many ducks dive to find food", "fun fact: duck feet are great paddles but bad high heels", "fun fact: mother ducks lead ducklings in a line", "fun fact: there are over 100 kinds of ducks",
+];
+const WHOLESOME = [
+  'you\'re doing great today', 'remember to drink water', 'small progress is still progress', 'be kind, like a duck',
+  'thanks for watching me waddle', 'every journey starts with one step', 'take a little break, you deserve it', 'you made a duck smile',
+  'sending you a tiny quack of support', 'the world is big and beautiful', 'stay curious', 'one step at a time, always',
+  'hello to whoever is watching!', 'have a quack-tastic day', 'you\'re my favourite viewer (don\'t tell the others)',
+  "proud of you for being here", "it's okay to go slow", "a little rest is part of the journey", "you're braver than you think", "breathe in, breathe out, waddle on", "good things are coming", "your vibe is immaculate today", "you belong here", "high five! (high wing?)", "the world is better with you in it", "thanks for cheering me on", "be your own kind of duck",
+];
+const THOUGHTS = [
+  'do fish think I\'m weird?', 'if I walk backwards, do I un-travel?', 'are clouds just sky sheep?', 'do cows know they\'re famous?',
+  'what if the road is walking me?', 'is a puddle a tiny sea?', 'do trees get bored standing still?', 'who decided bread was so good?',
+  'how many steps is {km} km? (a lot)', 'is the horizon running away from me?', 'are hills just lumpy roads?', 'do snails envy me?',
+  'what does {to} smell like?', 'is that cloud shaped like a duck?', 'can I swim the whole way? probably not', 'why is the grass so green here?',
+  'wonder if {to} has a pond', 'do ducks dream of flying… or walking?', 'imagine being a pigeon. couldn\'t be me', 'should I learn the local quack?',
+  '*happy quacking*', '*waddles intensely*', '*shakes off feathers*', '*hums a walking song*', '*stops to sniff a flower*',
+  '*determined waddling*', '*tiny victory dance*', '*looks at the map, nods confidently*', '*quacks at a passing bird*', '*fluffs up*',
+  "if a duck walks in a forest and no one sees it, is it still cute? yes", "do the stars count my steps?", "maybe {to} has bread shops", "is the moon following me?", "why do roads have lines? for ducks to follow", "what if every town gave me a hat?", "could I outrun a snail? easily", "the sun is just a big egg yolk", "clouds are sky pillows", "maybe I'll meet another duck today", "what do sheep talk about?", "do roads ever end?", "how far is the horizon really?", "maybe I'm the main character", "is a lake just a big puddle with ambition?", "*counts steps, loses count*", "*admires own reflection in a puddle*", "*waves at a cow*", "*practises a fancy quack*", "*hops over a crack*", "*sneezes cutely*", "*pretends to be a plane*", "*does a little spin*", "*checks the map upside down*", "*waddles a bit faster*",
+];
+const JOKES = [
+  'why did the duck cross the road? to get to {to}', 'what do you call a clever duck? a wise quacker',
+  'what time does a duck wake up? at the quack of dawn', 'what do ducks watch on TV? duck-umentaries',
+  'what do you call a duck that steals? a robber ducky', 'why are ducks good detectives? they quack every case',
+  'where do ducks keep savings? in a riverbank', 'what\'s a duck\'s favourite snack? cheese and quackers',
+  'how do ducks pay? they put it on their bill',
+  'why did the duck get a ticket? fowl parking', 'what\'s a duck\'s favourite dance? the quackstep',
+  'what do you call a duck on a road trip? a ducktourist', 'what\'s a duck\'s favourite game? quack-a-mole',
+  'why did the duck sit on the clock? to be on time… for {to}',
 ];
 const BIG = new Set(['tower', 'house', 'shop', 'palm', 'pine', 'snowpine', 'tree', 'appletree', 'acacia', 'jungletree', 'cypress', 'olivetree', 'giraffe', 'lighthouse', 'castle', 'chalet', 'xmastree']);
 const SMALL = new Set(['shell', 'starfish', 'flower', 'grass', 'fern', 'tulip', 'shamrock', 'mushroom', 'rabbit', 'butterfly', 'pumpkin', 'mailbox']);
@@ -557,6 +640,7 @@ class Cam {
   captionIdx = 0;
   waterSide = -1;
   recent: string[] = [];
+  ambientFun = false;
   captionAt = 0;
   ambientCaption = '';
   sleepyPhase = 0;
@@ -713,7 +797,6 @@ class Cam {
       // festivities and seasons
       captions.push(...e.fest.captions);
       // and the classics
-      captions.push(...DUCK_LINES);
       const snack = COUNTRY[e.cc]?.snacks?.find((x) => FOOD.has(x));
       if (snack && e.biome !== 'sea' && e.biome !== 'sky') captions.push(`smells like ${FOOD_WORD[snack] ?? snack} around here`);
       if (night) {
@@ -743,13 +826,18 @@ class Cam {
       const f = pick(['wonder', 'happy', 'effort', 'dizzy']);
       this.react(f, f === 'dizzy' ? 'POV: you looked at the map upside down' : f === 'effort' ? 'one more step… one more step…' : f === 'wonder' ? `wait, is ${e.to.name} this way?` : 'life is good', 3000);
     }
-    if (now - this.captionAt > 12e3 || !captions.includes(this.ambientCaption)) {
+    if (now - this.captionAt > 12e3 || (!this.ambientFun && !captions.includes(this.ambientCaption))) {
       this.captionAt = now;
-      // something new each time: the situation first, then a random one (not one of the last few)
-      const fresh = captions.filter((c) => !this.recent.includes(c));
-      const pool = fresh.length ? fresh : captions;
-      this.ambientCaption = (this.captionIdx++ % 3 === 0 ? pool[0] : pick(pool)) ?? '';
-      this.recent = [this.ambientCaption, ...this.recent].slice(0, 6);
+      // take turns: something about the situation, then a pun / nerd / travel line (never one of the recent ones)
+      const n = this.captionIdx++;
+      const fun = !e.waiting && t.poll.closed !== true && n % 2 === 1;
+      const fill = (x: string) => x.replace('{to}', e.to.name).replace('{from}', t.leg.from.name).replace('{country}', countryName(e.cc)).replace('{km}', String(Math.max(1, Math.round(e.remainingKm))));
+      const src = fun ? pick([DUCK_PUNS, DUCK_PUNS, NERD_LINES, NERD_LINES, TRAVEL_LINES, TRAVEL_LINES, DUCK_LINES, DUCK_FACTS, WHOLESOME, THOUGHTS, THOUGHTS, JOKES]).map(fill) : captions;
+      const fresh = src.filter((c) => !this.recent.includes(c));
+      const pool = fresh.length ? fresh : src;
+      this.ambientCaption = (!fun && n % 4 === 0 ? pool[0] : pick(pool)) ?? '';
+      this.ambientFun = fun;
+      this.recent = [this.ambientCaption, ...this.recent].slice(0, 160);
     }
     const r = this.reaction;
     const big = e.biome === 'city' && e.near.pop >= 1e6;
