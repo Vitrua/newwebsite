@@ -100,9 +100,10 @@ const NATIONAL: Record<string, string> = {
   KR: '08-15', JP: '02-11', PE: '07-28', CL: '09-18', CO: '07-20', EG: '07-23', MA: '07-30', IL: '05-14', AU: '01-26', NZ: '02-06',
 };
 const CARNIVAL = new Set(['IT', 'BR', 'DE', 'ES', 'BE', 'HR', 'SI', 'PT', 'MX', 'CO', 'AT', 'CH', 'BO', 'UY', 'TT', 'AR', 'FR', 'LU', 'NL']);
-const LUNAR = new Set(['CN', 'TW', 'HK', 'MO', 'SG', 'VN', 'KR', 'MY']);
+/** The animals of the Chinese zodiac, starting from the year of the rat (2020). */
+const ZODIAC = ['rat', 'ox', 'tiger', 'rabbit', 'dragon', 'snake', 'horse', 'goat', 'monkey', 'rooster', 'dog', 'pig'];
 
-export type Particles = 'fireworks' | 'confetti' | 'hearts' | 'petals' | 'leaves' | 'bats' | 'colors';
+export type Particles = 'show' | 'fireworks' | 'confetti' | 'hearts' | 'petals' | 'leaves' | 'bats' | 'colors';
 export interface Fest { props: string[]; captions: string[]; particles: Particles[]; hat?: string; name?: string }
 
 /**
@@ -126,7 +127,7 @@ export function festivities(local: Date, cc: string, lat: number, country: strin
   };
 
   // ── days ──
-  if (md === '12-31' || md === '01-01') add({ name: 'New Year', hat: 'partyhat', particles: ['fireworks', 'confetti'], captions: md === '12-31' ? ['last waddle of the year!', `new year's eve in ${country}!`] : [`happy new year from ${country}!`, 'new year, new cities'] });
+  if (md === '12-31' || md === '01-01') add({ name: 'New Year', hat: 'partyhat', particles: ['show', 'confetti'], captions: md === '12-31' ? ['last waddle of the year!', `new year's eve in ${country}!`] : [`happy new year from ${country}!`, 'new year, new cities'] });
   if (m === 12 && d >= 20 && d <= 26) add({ name: 'Christmas', hat: 'santahat', props: ['gift', 'gift', 'candycane'], captions: d >= 24 ? [`merry Christmas from ${country}!`, 'did Santa bring bread?'] : ['jingle waddle, jingle waddle', 'Christmas is coming!'] });
   if ((m === 12 && d >= 1) || (m === 1 && d <= 6)) add({ props: ['xmastree', 'xmastree', 'gift', 'candycane'], captions: ['festive season!', 'twinkly lights everywhere'] });
   if (md === '02-13' || md === '02-14') add({ name: "Valentine's Day", props: ['rose', 'rose'], particles: ['hearts'], captions: ["happy Valentine's day!", 'love is in the air (and so am I, sometimes)'] });
@@ -144,7 +145,15 @@ export function festivities(local: Date, cc: string, lat: number, country: strin
   const fatTuesday = easterWest(y) - 47 * DAY;
   if (CARNIVAL.has(cc) && within(fatTuesday, 11, 0)) add({ name: 'Carnival', hat: 'mask', props: ['mask', 'mask'], particles: ['confetti'], captions: cc === 'IT' ? ["carnevale! Venice would be proud", 'a duck in disguise'] : ['carnival time!', 'a duck in disguise'] });
   // Lunar New Year (the eve → a week)
-  if (LUNAR.has(cc) && within(at(fromTable(LUNAR_NY_DATES, y)), 1, 6)) add({ name: 'Lunar New Year', props: ['lantern', 'lantern', 'firecracker'], particles: ['fireworks'], captions: ['happy lunar new year!', 'red lanterns everywhere'] });
+  if (within(at(fromTable(LUNAR_NY_DATES, y)), 1, 6)) { // celebrated everywhere Kugo goes
+    const animal = ZODIAC[(((y - 2020) % 12) + 12) % 12];
+    add({
+      name: 'Lunar New Year',
+      props: ['lantern', 'lantern', 'firecracker', `z${animal}`, `z${animal}`, `z${animal}`],
+      particles: ['show'],
+      captions: ['happy lunar new year!', 'red lanterns everywhere', `year of the ${animal}!`, `the ${animal} says hi`, `${animal} decorations everywhere`, `a lucky year of the ${animal} to you`],
+    });
+  }
   // Diwali, Holi
   if (['IN', 'NP', 'LK', 'SG', 'MY'].includes(cc) && within(at(fromTable(DIWALI_DATES, y)), 2, 2)) add({ name: 'Diwali', props: ['diya', 'diya', 'diya'], particles: ['fireworks'], captions: ['happy Diwali!', 'festival of lights'] });
   if (['IN', 'NP'].includes(cc) && within(at(fromTable(HOLI_DATES, y)), 0, 1)) add({ name: 'Holi', particles: ['colors'], captions: ['happy Holi! so many colours'] });

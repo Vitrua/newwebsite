@@ -591,6 +591,29 @@ const DUCK_PUNS = [
   "quack of dawn patrol", "feathered and focused", "a wing and a waddle", "duck, set, go!", "I'm egg-ceptionally happy", "beaking all the records", "in my fluff era", "the duck-est route possible", "quack it up a notch", "it's all water under the duck", "quack-er jack attack", "fowl-filled adventures", "just a duck doing duck things", "bill-board: waddling ahead", "hatching new plans", "my tail says hi", "fowl-proof plan", "eggs-hausted? never", "pond-erous thoughts, light feet", "quack-ademic walking", "feathers in the wind", "I've got the quack factor", "duck, meet world. world, meet duck", "plumage power", "the quack side of the moon", "duck-tective on the case of the missing bread", "web-tastic", "in fowl swing", "quack-ing good company (me)", "one fine-feathered friend", "duck about town", "beak-a-boo!", "I'm the cream of the quack", "egg-cellent choice of road", "featherlight and fearless", "born in a nest, raised on the road", "plucky little walker", "the quack stops here… just kidding", "don't be such a goose", "mallard-y madness", "quack of the town", "let the good times waddle", "eggs and bacon? no thanks, I'm a duck", "a duck with a plan", "wing commander", "I'm not fowl, I'm fabulous", "quack-cident waiting to happen", "nest best thing", "feather-weight, heavy dreams", "duck-pacito", "waddle-ution of a duck", "beak-ause the road is there", "fluffy but fierce", "the bill-iant one", "pond-erosa", "quack-a-doodle-doo (wrong bird)", "eggs-pedition mode", "paddle your own canoe", "duck it, I'm going anyway", "quackin' all over the world", "this duck has places to be", "I'm a smooth quack-erator", "quack-ward silence", "the quack attack is back", "egg-cellency, the duck", "fowl-ly committed to walking", "feather report: fabulous with a chance of fluff", "quack-y road", "featherbrain? featherGENIUS", "ducking around", "no quack, no glory", "beak me up, Scotty", "ducks just wanna have fun", "a quack a day", "quack-er barrel", "featherstorm of joy", "tail-ored for adventure", "the quackening", "wing-ing through {country}", "the wild duck chase", "duck-ing excellent", "pondering the pond-ering", "quack-tus in the desert", "yolk of the day", "a wing-ding of a day", "fluffed and ready", "splish splash, here I dash", "beak-y business", "feathers > fur", "I'm a quack-a-holic", "waddle you know, it's {to}", "duckling, assemble!", "just a fluffball on a road", "pecking order: me first", "billion-dollar beak", "quack-ity speed", "fowl weather friend", "nesting instinct: off. wandering instinct: on", "quack-in-the-box", "featherbed? no, road bed", "ducks in the city", "plume-tastic", "waddle it be?", "let's get quackin'", "the duck side", "duck-tional reality", "quacking good news", "egg-actly right", "the fluff is real", "feather-fabulous", "I'm a lucky ducky", "quack-a-lackin'", "wings up!", "billed for adventure", "the quack-ster", "mallard-ed by joy",
   "quack-tion figure", "pond-tastic voyage", "fluff-ing amazing", "duck-ling around", "beak-hind schedule? never", "wing-ing it, as usual", "quack you very much", "duck-a-licious", "the duck-tator of fun", "egg-zactly", "fowl-ow me", "feather-brained schemes", "bill-y the kid", "quack-shot", "pluck-y streak", "mallard-o-rama", "waddle-o-rama", "duck-o-mania", "quack-tacular", "egg-stravaganza", "nest-ling into the road", "ducky business", "duck-lightful", "the great waddle", "quack-ers and cheese", "in a pickle? in a puddle", "pond-emonium", "beak-aboo, I see you", "fowl-lowing my dreams", "quack-erjack", "feather-flocking fun", "web-ulous", "duck-oration day", "fluff-tastic", "beak-y and proud", "the quack-pack", "bill-ieve it or not", "pond-ering everything", "egg-cited, as always", "quack-alicious",
   "quack-tivated", "eggs-plore more", "fluff-ilment", "duck-umentary narrator: me", "waddle-icious views", "beak-oming a legend", "pond-erful life", "quack attack mode", "duck-elightful journey", "web-tastic voyage", "fowl-y amazing", "egg-squisite", "the fluff-ening", "quack-dorable", "duck-uccino please", "beak-autiful scenery", "waddle-tastic", "pond-tificating", "quack-tastrophe avoided", "egg-cellent vibes only", "fluff-a-licious", "duck-rageous", "bill-tastic", "quack-erific", "feather-tastic", "duck-diddly-doo", "waddle-mania", "egg-straordinary", "quack-tual facts", "pond-ifically yours", "duck-ventures await", "wing-tastic", "beak-ing in the sun", "quack-a-lot", "fowl-ly prepared", "fluff-ed to perfection", "quack-onomics: bread = happiness", "duck-ling down the road", "egg-straterrestrial walker", "waddle-wonderland",
+  "what the duck just happened?", "duck around and find out", "I don't give a duck", "duck this hill in particular", "duck me, that's a long road",
+  "absolutely ducking gorgeous", "ducking hell, it's {km} km", "oh for duck's sake", "holy duck!", "duck off, rain", "un-ducking-believable",
+  "motherducker, my feet hurt", "well, I'm ducked", "zero ducks given", "I have no ducks left to give", "running out of ducks to give",
+  "what the actual duck", "duck yeah, new city!", "ducking legend, that's me", "shut the duck up, pigeon", "go duck yourself, headwind",
+  "this is ducking amazing", "duck it, I'm walking anyway", "ducked up my map again", "who the duck put this hill here?",
+  "duck the haters, waddle on", "ducking finally!", "absolute ducking chaos", "what in the ducking world", "duck's sake, another roundabout",
+  "duck me sideways, look at that view", "ducking brilliant", "where the duck am I?", "you ducking did it, Kugo", "duck, I forgot my bread",
+  "this weather is ducked", "I'm so ducking tired", "duck. duck. duck. goose? no. duck", "fan-ducking-tastic", "abso-ducking-lutely",
+  "un-ducking-stoppable", "too ducking cute to quit", "ducking around in {country}", "duck the plan, follow the votes",
+  "for duck's sake, more stairs?", "ducking magnificent sunset", "no ducking way, it's {to}!", "how the duck is it already {km} km?",
+  "a ducking masterpiece of a road", "duck off, mosquitoes", "I'm the ducking main character", "big ducking energy",
+  "ducked if I know where we're going", "who gives a duck? me. I give one duck", "duck it, snack break", "that was ducking close",
+  "ducking delightful", "every ducking step counts", "ducking hell, a goose!", "keep calm and duck on", "duck all, I'm happy",
+  "mind your own ducking business, crow", "shut up and waddle", "duckin' amazing views", "oh duck, oh duck, oh duck", "I'm a duck of all trades",
+  "feeling quackful today", "duck tales, live edition", "quack-tastic voyage", "billionaire? no, bill-ionaire", "a duck walks into a town…",
+  "quack me up, Scotty", "I'm not lost, I'm quacksploring", "water off a duck's back", "duck soup? NO", "lame duck? never",
+  "sitting duck? walking duck!", "duck and cover (my eyes from the sun)", "rubber duck on tour", "pond-ering life", "pondemic of happiness",
+  "fowl play detected", "eider way, I keep going", "mallard-y of the road", "wing commander reporting", "quackers about travel",
+  "a real quack-pot idea, this trip", "beak to the future", "tail feathers in the wind", "the mighty ducks of {country}",
+  "nobody duck-umented this road", "quack-a-doodle-do? wrong bird", "egg-straordinary scenery", "webbing my way through {country}",
+  "duck-tor's orders: keep walking", "this is my duck-umentary", "quackademy award performance", "ducktective on the case", "goosebumps? duckbumps",
+  "wad-dle you know, another km", "flock yeah", "pond-erful", "quacktually, I know the way", "in-duck-tion complete", "un-flappable",
+  "fowl-ow me for more", "featherlight footsteps", "duck-ling it out",
 ];
 const NERD_LINES = [
   'may the flock be with you', 'to boldly waddle where no duck has waddled before', 'one does not simply waddle into {to}',
@@ -609,6 +632,14 @@ const NERD_LINES = [
   "roads? where we're going we don't need roads. oh wait, we do", "I volunteer as tribute (to walk)", "the spice must flow. the bread must too", "it's dangerous to waddle alone", "kneel before duck!", "this is Sparta! no, this is Treviso. eventually", "there can be only one (duck)", "I'm sorry Dave, I'm afraid I can't stop walking", "open the pod bay doors… to the pond", "the needs of the many outweigh the needs of the bread", "make it so (the walking)", "red shirt? no, yellow feathers", "resistance is fowl-tile", "live long and waddle", "a long time ago in a pond far away", "I've got a bad feeling about this hill", "what is the airspeed velocity of an unladen duck?", "tis but a scratch (on my beak)", "we are the ducks who say quack", "nobody expects the duck inquisition!", "your princess is in another town (again)", "thank you Kugo! but our bread is in another castle", "it's-a me, the duck!", "do a barrel waddle!", "the duck is a lie. no wait, I'm real", "war never changes. walking neither", "would you kindly keep waddling?", "a duck chooses, a pigeon obeys", "the right duck in the wrong place", "stay a while and listen (to me quack)", "you died. just kidding, respawned", "git gud at walking", "praise the sun! (it's out)", "hey you, you're finally awake", "I used to be an adventurer like you… still am", "fus ro quack!", "it's time to d-d-d-duel… with a hill", "gotta catch 'em all (the cities)", "a wild {to} appeared!", "Kugo used WADDLE. it's super effective!", "the cake is a lie but the bread is real", "all your ponds are belong to us", "press F to pay respects to my feet", "team rocket's blasting off again! (with bread)", "I choose you, road!", "LEEROY JENKINS! (but slowly)", "achievement: 100 waddles", "tutorial skipped, walking anyway", "lag spike: stopped to smell flowers", "pause menu: none. this is live", "DLC: new country unlocked", "patch 1.2: added more snacks", "NPC dialogue: quack", "side quest: help a lost cow", "loading screen tip: ducks can't read maps", "critical success: no puddles", "fast travel? I am the fast travel", "new game+: same road, more confidence", "easter egg found (literally)", "the floor is lava, the road is fine", "konami code: up up down down waddle waddle", "hit points: full. bread points: low", "render distance: {to}", "FPS: feathers per second", "sudo waddle --force", "ping {to}… reply in {km} km", "404: destination not found yet", "segmentation fault: step skipped", "undefined is not a duck", "NaN km to go. kidding, {km}", "async waddle() { await arrive(); }", "git commit -m \"walked a bit\"", "rm -rf puddles", "chmod +x legs", "the cloud is just someone else's sky", "there are 10 kinds of ducks: those who walk and those who swim", "CSS: centre this duck", "have you tried waddling it off and on again?", "it's not a bug, it's a feather", "coffee.exe not found. running on bread", "Ctrl+S my progress please", "dark mode: activated (it's night)", "the answer is 42 more steps", "I am the one who quacks", "say my name. Kugo. you're darn right", "winter came. scarf ready", "bow ties are cool. so are feathers", "allons-y! to {to}", "geronimo!", "fantastic! (said with a duck accent)", "I am the night. and the duck", "with great waddle comes great responsibility", "I can do this all day (walk)", "avengers, waddle!", "wakanda? no, Treviso. or wherever", "mischief managed", "it's leviosa, not levio-quack", "you shall not pass (said the puddle)", "one does not simply skip breakfast", "second breakfast? yes please", "my precious bread", "fly, you fools! (I'll walk)", "the eagles are coming! (no, ducks)", "space: the final waddle", "these are the voyages of the duck Kugo",
   "I'm going on an adventure! (said every hobbit and this duck)", "this road is my precious", "red pill or blue pill? breadcrumb", "the matrix has you, duck", "follow the white rabbit (I saw one)", "I know Kung Fu. kidding, I know waddling", "by the beard of Zeus (I have no beard)", "great scott! {km} km!", "when this duck hits 88 km/h… it won't", "just one more level", "quest complete: crossed a bridge", "new achievement: met a cow", "boss battle: headwind", "power-up: found a breadcrumb", "extra life: nap later", "cutscene: duck admires view", "skill tree: walking +1", "mana: full. snacks: empty", "critical hit on that pebble", "inventory full of feathers", "dodge roll! (around a puddle)", "quick save before the hill", "level design: very hilly", "speedrunner tip: don't stop for flowers (I will)", "hello there! (general Kugo)", "I have the high ground (a small hill)", "it's over, puddle! I have the high ground", "duck-ception: we need to go deeper", "I'm the duck that knocks (on {to}'s door)", "winter is coming, so is {to}",
   "initiating waddle sequence", "all systems go!", "houston, the duck has landed (in {to}, soon)", "t-minus {km} km", "mission control, I'm fine", "orbit: ground level", "duck.exe has stopped responding. kidding", "this duck runs on Linux (legs in user-space)", "404: worries not found", "100% uptime on these legs", "latency: 4.8 km/h", "bandwidth: one beak", "reboot complete, waddling resumed", "software update: new quack sounds", "pixel-perfect waddle", "the duck has spawned", "open world, closed shop", "achievement: walked past a castle", "loot box: contains one feather", "inventory: 1 duck, 0 regrets", "dungeon: none. just fields", "choose your fighter: duck", "player one: ready", "insert bread to continue", "bonus stage: downhill!", "high score: most km by a duckling", "easy mode: flat road", "hard mode: hills and headwind", "the duck abides (still)", "may your road be lag-free",
+  "it's a trap! (it's a puddle)", "may the forks be with you (lunch time)", "I'll be back… in {to}", "the cake is a lie, the bread is not",
+  "it's over 9000 steps!", "achievement unlocked: {km} km", "git commit -m 'walked more'", "there's no place like 127.0.0.1",
+  "404: shortcut not found", "hello world, from {country}", "ctrl+z that hill please", "new save point reached", "side quest: find bread",
+  "I've got a bad feeling about this road", "do or do not, there is no try. I waddle", "a wild hill appeared!", "it's super effective!",
+  "you shall not pass… without a snack", "fly, you fools! (I can't, I walk)", "winter is coming? I'm going south",
+  "to infinity and the next village", "elementary, my dear quackson", "resistance is futile, the bread is mine", "the answer is 42 (km today?)",
+  "may the odds be ever in my flavour", "I am inevitable. I am a duck", "this is the way (says the map)", "wingardium leviosa? still can't fly",
+  "bazinga!", "it's dangerous to go alone, take bread", "a duck has no name", "how you doin', {country}?",
 ];
 const TRAVEL_LINES = [
   'the journey is the destination', 'wander more, waddle often', 'collect moments, not breadcrumbs', 'passport: one feather',
@@ -625,6 +656,12 @@ const TRAVEL_LINES = [
   "two roads diverged in a wood, and I took the one with snacks", "I wandered lonely as a duck", "hope is the thing with feathers", "shall I compare thee to a summer's day? nah, to {to}", "all the world's a stage and I'm waddling across it", "walk like an Egyptian? walk like a duck", "these feet were made for walking", "walking on sunshine (and some puddles)", "here comes the sun, finally", "don't stop me now, I'm waddling", "highway to {to}", "waddle on the wild side", "eye of the duck", "born to be mild", "stayin' alive, stayin' a duck", "don't worry, be ducky", "I will survive (this hill)", "sweet home {country}", "take me to {to}, country roads", "fly me to the moon? I'll walk", "hit the road, duck", "yellow submarine? yellow duckling", "here comes the rain again… umbrella!", "I want to break free (of this puddle)", "every step you take, I'll be waddling", "on the road with no bus", "quack around the clock", "the long and winding road to {to}", "another one waddles the dust", "bohemian waddlesody", "smells like duck spirit", "don't stop believin' (in bread)", "livin' on a prayer and breadcrumbs", "sweet duckling o' mine", "welcome to the jungle… of fields", "I'm walking here!", "rocket duck", "dancing queen of the road", "september? december? whatever, walking", "I just called to say I'm walking", "hello from the far side of {country}", "rolling in the deep… puddle", "shake it off (the rain)", "uptown duck", "waddle this way", "eye of the storm? eye of the duck", "pond and on and on",
   "every road is a love letter to my feet", "heading somewhere, enjoying everywhere", "travel buddies: me, myself and my shadow", "today's souvenir: tired feet", "the best things in life are free (like walking)", "I'm on a road trip, minus the car", "small steps across a big map", "next stop: who knows? (the voters do!)", "road snacks: imagined", "hello road, my old friend", "wherever I go, there I waddle", "miles to go before I sleep", "the woods are lovely, dark and deep (and full of mushrooms)", "I must go down to the sea again (maybe tomorrow)", "over the hills and far away", "I'm a little teapot? no, a little duck", "row, row, row your… feet", "the wheels on the bus? no wheels, just feet", "she'll be coming round the mountain (it's me)", "twinkle twinkle little star, how I wonder how far {to} is", "hey diddle diddle, the duck and the fiddle", "humpty dumpty sat on a wall. I walked past it", "this little duck went to market", "along the river, down the lane", "yellow brick road? beige gravel road", "somewhere over the rainbow, there's bread", "the road not taken? I took it", "travelling light, walking bright", "the scenic route is the only route", "roam, roam, waddle", "on the road to {to}", "a thousand miles start with one waddle", "just a small town duck", "life is a highway, I'm gonna walk it", "born to waddle, forced to rest", "I get around (slowly)", "good vibrations from the road", "wouldn't it be nice to have bread", "surfin' {country}? walkin' {country}", "the sound of silence (and quacks)", "mrs robinson? mr duck", "bridge over troubled puddles", "fifty ways to leave your pond", "let it be (a long road)", "hey duck, don't be sad", "all you need is bread", "help! I need some bread", "yesterday: puddles. today: bread", "here, there and everywhere", "I am the walrus. no, the duck", "come together over {country}", "blackbird singing? yellow duck walking", "across the universe (well, across {country})", "waterloo? I'm going to {to}", "mamma mia, another town!", "take a chance on me (vote!)", "gimme gimme gimme a bread after midnight", "super trouper road", "money money money? bread bread bread", "like a rolling stone, but fluffier", "blowin' in the wind (my feathers)", "knockin' on {to}'s door", "the times they are a-waddlin'", "born in the USA? born in a nest", "dancing in the dark (it's night)", "hungry heart (need bread)", "thunder road? duck road", "wake me up when it's {to}", "boulevard of broken… no, just a nice road", "basket case? bread basket", "seven nation army of one duck", "smells like teen duck spirit", "come as you are, quack as you are", "lithium? feathers-ium", "wonderwall of clouds", "don't look back in anger", "champagne supernova? bread supernova", "song 2: quack quack!", "parklife! (walking through one)", "creep? no, waddle", "karma police? I'm innocent, I'm a duck", "no surprises, just roads", "one more time (one more step)", "get lucky (find bread)", "harder, better, faster, waddler", "around the world, around the world", "digital love for analogue walking", "somebody that I used to know: the pond", "happy! clap if you're a duck", "uptown funky duck", "can't stop the feeling (of my feet)", "rolling, rolling, rolling on the road", "on the road again, again",
   "the road is long, my legs are short, my spirit is huge", "one more hill, then another, then another", "walking: the original slow travel", "every km is a little victory", "road report: smooth, sunny, duck-approved", "I travel for the stories (and the snacks)", "no luggage, no problem", "my trusty feet never let me down", "the horizon is my favourite destination", "a new view every waddle", "I'm the tour guide and the tourist", "today I'm a nomad, tomorrow too", "let's see where the road takes us", "wandering, not lost", "step by step, town by town", "adventure is just walking with a goal", "every crossroads is a choice (the voters choose!)", "the scenery changes, the duck stays cute", "pack light, smile bright", "from pond to pond, coast to coast", "postcard idea: me, here, now", "travel log, day who-knows: still waddling", "a nice road deserves a nice walk", "the map is not the territory, the duck is", "long walks are good for the soul", "off the beaten path, onto the waddled one", "signposts are my best friends", "following my beak", "the world is my pond", "little legs, long legacy", "walking makes every place feel like home", "I'll get there when I get there", "journey before destination", "explorers wanted, ducks preferred", "nothing beats the open road", "I bring the vibes, the road brings the views", "best travel hack: be a duck", "taking memories, leaving footprints", "the trip of a lifetime, one step at a time", "sunshine, road, duck: perfect combo", "tomorrow's road starts with today's step", "each sunrise, a new start line", "the road whispers: keep going", "I travel at the speed of curiosity", "I walk, therefore I see", "there's magic around every corner", "another day, another doorstep", "the more I walk, the more I wonder", "my favourite souvenir: this moment", "heading towards {to} with a happy heart",
+  "postcard view, no filter", "map says left, heart says bread", "slow travel, fast heart", "my tiny passport is so full", "next stop: {to}",
+  "{km} km and counting", "the road goes ever on", "greetings from {country}", "the best views come after hills",
+  "walking is just falling forward gracefully", "no rush, the world waits", "sunscreen? feathers", "local snacks are a must",
+  "hiking boots? webbed feet", "every road has a story", "photo stop!", "lost? no, scenic route", "{from} was nice, {to} will be nicer",
+  "packing light: just me", "travelling duck, collecting smiles", "a new horizon every hour", "breathing in {country}", "tiny steps, big world",
+  "the map is not the territory, it's a snack wrapper",
 ];
 const DUCK_FACTS = [
   'fun fact: duck feathers are waterproof (preening oil!)', 'fun fact: ducks can sleep with one eye open',
@@ -648,6 +685,8 @@ const WHOLESOME = [
   "you look nice today", "you're a star, a tiny duck says so", "rest when you need to", "your effort matters", "you're not alone on the road", "keep going, you've got this", "celebrate the small wins", "sending warm feathers your way", "today is a good day to be kind",
   "you're doing amazing, sweetie", "drink some water, friend", "the world needs your smile", "a duck believes in you", "it's okay to have a slow day", "you're stronger than you know", "small steps still count", "thank you for being here", "you are enough", "keep your head up, your beak high", "every day is a fresh start", "it's okay to rest your feet", "you bring light to this road", "be gentle with yourself today", "your kindness travels far", "hey, you've got this", "look how far you've come", "I'm proud of you, from one walker to another", "take a deep breath. good", "sending you the fluffiest hug",
   "you're the reason this duck keeps walking", "smile, a duck is cheering for you", "it's a great day to try something new", "you're allowed to take it slow", "kindness looks good on you", "you make the internet nicer", "somewhere, a duck is proud of you (it's me)", "have you laughed today? here: quack", "the best is yet to come", "thanks for the company on this walk",
+  "you're doing great today", "thanks for walking with me", "you make this pond warmer", "be kind, you'll get bread", "one more step, together",
+  "take a break if you need it", "sending you tiny duck hugs", "you're my favourite viewer",
 ];
 const THOUGHTS = [
   'do fish think I\'m weird?', 'if I walk backwards, do I un-travel?', 'are clouds just sky sheep?', 'do cows know they\'re famous?',
@@ -674,6 +713,11 @@ const JOKES = [
   "what do you call a duck with a big wallet? a bill-ionaire", "why did the duck go to the doctor? it felt a little down", "what do ducks eat with soup? quackers", "what's a duck's favourite movie? the godfeather", "how does a duck buy lipstick? it puts it on its bill", "why was the duck kicked out of class? fowl language", "what do you call a duck that loves fireworks? a firequacker", "why don't ducks tell jokes while flying? they'd quack up", "what did the duck say to the comedian? you quack me up", "where do ducks go on holiday? to the beach-quack", "what do ducks wear to weddings? duck-sedos", "why did the duck become a spy? it was good at duck-tecting", "what do you call a duck who's always on time? a punk-tual duck", "what's a duck's favourite ballet? swan lake (jealous)",
   "what do you call a duck in a rocket? a space quacker", "why did the duck paint itself? to be a work of quack", "what's a duck's favourite drink? quack-a-cola", "what do you call a duck that gets all A's? a wise quacker", "how do ducks fix things? with duck tape", "what do you call a duck on a skateboard? a skate-quacker", "why do ducks make good DJs? they love quack beats", "what do ducks say before dinner? bon a-beak-tit", "what do ducks do on Halloween? go trick-or-treating for quackers", "what did the duck say to the baker? bill me", "why did the duck cross the playground? to get to the other slide", "what's a duck's favourite instrument? the quack-ordion", "where do sick ducks go? to the ducktor", "what do you call a duck who tells jokes? a quack-median", "why did the duckling go to school? to become a wise quacker", "what's a duck's favourite sport? waddle-ball", "what do ducks wear in the rain? quack-intoshes", "why did the duck get a job? to pay the bills", "what's a duck's favourite candy? quack-o-late", "how do you make a duck laugh? tell it a quack-up joke", "what's a duck's favourite exercise? pond-ups", "why don't ducks ever get lost? they always follow the quack",
   "what do ducks call a long walk? a waddle-thon", "why did the duck refuse dessert? it was stuffed with quackers", "what do you call a duck that likes to fight? a quack-boxer", "how do ducks send messages? by quack-mail", "what's a duck's favourite song style? quack and roll", "why did the duck stay home? it was feeling a bit fowl", "what do you call a ghost duck? a quack-ula", "where do ducks go to study? the duck-tionary", "what do ducks use for selfies? a beak-phone", "why are ducks so calm? they let it all slide off their backs",
+  "why did the duck cross the road? votes", "what do ducks watch? duck-umentaries", "where do ducks invest? the stork market",
+  "why do ducks have feathers? to cover their butt quacks", "what's a duck's favourite snack? cheese and quackers",
+  "what do you call a duck that steals? a robber duck", "why was the duck arrested? fowl play", "what do ducks say at parties? let's get quacking",
+  "what do you call a duck DJ? a quack-ster mix", "what do ducks do before dinner? they say grace… and bill",
+  "what kind of doctor is a duck? a quack", "why did the duck get a ticket? speeding on the bill-way", "how do ducks fix things? duck tape",
 ];
 const FOOD_LINES = [
   "is it snack o'clock yet?", "dreaming of a giant bread roll", "peas, please!", "I'd trade a feather for a cracker", "oats: the duck superfood", "lunch plan: something green", "breakfast of champions: dew and determination", "tummy says: find a bakery", "smells like fresh bread somewhere", "would eat a whole lettuce right now", "a bowl of peas would be perfect", "the local bakery better be open", "food is fuel, and I'm running on vibes", "snack break in 3… 2… 1… never mind, walking", "corn! I'd do anything for corn", "picnic by the road? yes please", "water: the only drink I need", "I could eat a horse. I mean, a seed", "my dinner dreams are full of grapes", "duck menu: seeds, greens, a little bug", "fancy restaurant? no, fancy puddle", "chef's kiss to this road", "all this walking makes me hungry", "note: try the local food in {country}", "taste-testing {country}, one snack at a time",
@@ -978,7 +1022,7 @@ class Cam {
   raf = 0;
   waveT = 0;
   /** Shows in the sky for a new cheer (a little plane with a banner) or a new supporter (fireworks too). */
-  shows: { kind: 'cheer' | 'supporter'; name: string; t: number; next: number }[] = [];
+  shows: { kind: 'cheer' | 'supporter'; name: string; text: string; t: number; next: number }[] = [];
   sparks: { x: number; y: number; vx: number; vy: number; life: number; col: string }[] = [];
   // mood
   reaction: { look: string; caption: string; until: number; band?: boolean } | null = null;
@@ -1271,9 +1315,13 @@ class Cam {
     this.stage.classList.toggle('paused', !run);
   }
 
-  skyShow(kind: 'cheer' | 'supporter', name: string | null) {
+  skyShow(kind: 'cheer' | 'supporter', name: string | null, message = '') {
     if (this.shows.length > 3) this.shows.shift();
-    this.shows.push({ kind, name: (name ?? '').slice(0, 24), t: -this.shows.length * 3, next: 0 });
+    // a cheer flies its own words (shortened, and not if they were bleeped)
+    let text = message.replace(/\s+/g, ' ').trim();
+    if (/\*{2,}/.test(text)) text = '';
+    if (text.length > 42) text = `${text.slice(0, 41).trimEnd()}…`;
+    this.shows.push({ kind, name: (name ?? '').slice(0, 24), text, t: -this.shows.length * 3, next: 0 });
   }
   drawShows(g: CanvasRenderingContext2D, dt: number) {
     const BURST = ['#ff6b6b', '#ffd93d', '#6bcBff', '#c77dff', '#7cf29a', '#ffffff', '#ff9f43'];
@@ -1292,7 +1340,7 @@ class Cam {
         }
       }
       // a little plane pulling a banner across the sky
-      const text = big ? `THANK YOU ${s.name || 'FRIEND'}!` : `GO KUGO! ♥ ${s.name || 'a friend'}`;
+      const text = big ? `THANK YOU ${s.name || 'FRIEND'}!` : s.text || `GO KUGO! ♥ ${s.name || 'a friend'}`;
       g.font = `700 11px "Patrick Hand", "Comic Sans MS", cursive`;
       const tw = g.measureText(text).width + 14;
       const k = s.t / dur;
@@ -1435,10 +1483,16 @@ class Cam {
   }
 
   // ───── festive particles: fireworks, confetti, hearts, petals, leaves, bats, colours ─────
-  parts: { k: Particles; x: number; y: number; vx: number; vy: number; life: number; c: string; r: number; a: number }[] = [];
+  parts: { k: Particles | 'rocket'; x: number; y: number; vx: number; vy: number; life: number; c: string; r: number; a: number }[] = [];
   drawParticles(f: CanvasRenderingContext2D, e: Env, dt: number) {
-    const kinds = e.fest.particles.filter((k) => (k === 'fireworks' || k === 'bats' ? e.dark > 0.55 : k === 'leaves' ? !['sea', 'sky', 'desert', 'snow', 'tundra'].includes(e.biome) : true));
-    const rate: Record<Particles, number> = { fireworks: 0.9, confetti: 14, hearts: 2, petals: 6, leaves: 3, bats: 0.25, colors: 10 };
+    // a proper fireworks show (New Year, Lunar New Year): rockets shoot up from the horizon and burst, day and night
+    if (e.fest.particles.includes('show') && this.parts.length < 420 && Math.random() < (e.dark > 0.55 ? 1.6 : 0.6) * dt) {
+      const n = Math.random() < 0.25 ? 3 : 1;
+      for (let i = 0; i < n; i++)
+        this.parts.push({ k: 'rocket', x: rnd(30, W - 30), y: e.hor - 4, vx: rnd(-10, 10), vy: rnd(-170, -120), life: rnd(0.55, 0.95) + i * 0.15, c: pick(['#ffd93d', '#ff6b6b', '#6bcbff', '#c77dff', '#7cf29a', '#ffffff', '#ff9f43']), r: 1.6, a: 0 });
+    }
+    const kinds = e.fest.particles.filter((k) => k !== 'show').filter((k) => (k === 'fireworks' || k === 'bats' ? e.dark > 0.55 : k === 'leaves' ? !['sea', 'sky', 'desert', 'snow', 'tundra'].includes(e.biome) : true));
+    const rate: Record<Particles, number> = { show: 0, fireworks: 0.9, confetti: 14, hearts: 2, petals: 6, leaves: 3, bats: 0.25, colors: 10 };
     const palette = ['#e0453a', '#f6c33b', '#4fa3d9', '#6dbb5a', '#e85d75', '#f29a2e', '#b37fd6'];
     for (const k of kinds) {
       if (this.parts.length > 160 || Math.random() > rate[k] * dt) continue;
@@ -1457,6 +1511,18 @@ class Cam {
       p.y += p.vy * dt;
       p.a += dt * 3;
       if (p.k === 'fireworks') p.vy += 18 * dt;
+      if (p.k === 'rocket') {
+        p.vy += 40 * dt;
+        f.globalAlpha = 0.9;
+        f.strokeStyle = '#ffe9a8';
+        f.lineWidth = 1.4;
+        f.beginPath();
+        f.moveTo(p.x, p.y);
+        f.lineTo(p.x - p.vx * 0.07, p.y - p.vy * 0.07);
+        f.stroke();
+        if (p.life <= 0) this.burst(p.x, p.y, p.c);
+        continue;
+      }
       if (p.k === 'leaves' || p.k === 'petals') p.x += Math.sin(p.a) * 12 * dt;
       f.globalAlpha = p.k === 'fireworks' ? clamp(p.life / 1.3) : 1;
       f.fillStyle = p.c;
@@ -1487,6 +1553,18 @@ class Cam {
     }
     f.globalAlpha = 1;
     this.parts = this.parts.filter((p) => p.life > 0 && p.y < H + 20 && p.y > -30 && p.x < W + 30);
+  }
+
+  /** One firework bursting: a ring, a two-colour peony or a slow golden willow. */
+  burst(x: number, y: number, c: string) {
+    const style = pick(['ring', 'peony', 'peony', 'willow']);
+    const c2 = pick(['#ffd93d', '#ff6b6b', '#6bcbff', '#c77dff', '#7cf29a', '#ffffff']);
+    const n = style === 'ring' ? 32 : 40;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + rnd(-0.05, 0.05);
+      const v = style === 'ring' ? 52 : style === 'willow' ? rnd(18, 34) : rnd(16, 58);
+      this.parts.push({ k: 'fireworks', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: style === 'willow' ? 2.4 : rnd(1.1, 1.6), c: style === 'willow' ? '#ffd27a' : i % 2 ? c : c2, r: style === 'willow' ? 1.4 : 1.8, a: 0 });
+    }
   }
 
   flagT = 0;
@@ -1865,7 +1943,7 @@ export function initCam() {
   bus.addEventListener('cheer', (ev) => {
     const c = (ev as CustomEvent<{ name: string; message: string }>).detail;
     if (!cam || !c) return;
-    cam.skyShow('cheer', c.name && c.name !== 'Anonymous' ? c.name : null);
+    cam.skyShow('cheer', c.name && c.name !== 'Anonymous' ? c.name : null, c.message ?? '');
     const who = c.name && c.name !== 'Anonymous' ? c.name : 'someone';
     if (/\*{2,}/.test(`${c.message} ${c.name}`)) cam.react('evil', 'when someone uses bad words', 3500), cam.react('normal', 'anyway…', 2000);
     else if (/\b(love|luv|ti amo|ti voglio bene|cuore|adoro|heart)\b|<3|♥/i.test(c.message)) cam.react('love', `when ${who} says they love you`, 5000);
