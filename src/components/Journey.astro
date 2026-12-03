@@ -34,6 +34,18 @@ import { SITE } from '../config';
       <div class="paper-overlay" aria-hidden="true"></div>
     </div>
     <aside class="side">
+      <section class="win cam-win" id="cam" aria-label="Kugo live cam">
+        <div class="titlebar"><img src="/sprites/kugo/icon.png" alt="" width="18" height="18" /><span class="t">kugo_cam.exe - LIVE KUGO REACTION</span><span class="ctl" aria-hidden="true"><span>_</span><span>□</span><span>×</span></span></div>
+        <div class="cam-stage" id="cam-stage" role="img" aria-label="Kugo on the road, live">
+          <canvas id="cam-back" width="360" height="240"></canvas>
+          <div class="kc-duck" id="cam-duck" data-mode="walk"></div>
+          <canvas id="cam-front" width="360" height="240"></canvas>
+          <span class="cam-live">LIVE</span>
+          <span class="cam-info" id="cam-info"></span>
+          <p class="cam-caption" id="cam-caption" aria-live="polite"></p>
+        </div>
+        <div class="statusbar"><span class="grow" id="cam-place">…</span><a href="https://open-meteo.com/" rel="noopener" target="_blank">Weather: Open-Meteo</a></div>
+      </section>
       <div class="panel">
         <p class="status-line" id="status-line">Loading Kugo…</p>
         <div class="mode-now" id="mode-now"></div>

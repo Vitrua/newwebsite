@@ -4,6 +4,7 @@ import { CITIES, bearing, compass, distanceKm, isSeaTrip, routeBetween } from '.
 const STREET_FACTOR = 1.25;
 import { config, legPlan, pollClosesAt } from './journey.js';
 import { legRoute } from './routing.js';
+import { weatherFor } from './weather.js';
 import { callerId } from './util.js';
 
 export const cityOut = (c) => (c ? { id: c.id, name: c.name, cc: c.cc, lat: c.lat, lon: c.lon, pop: c.pop } : null);
@@ -34,7 +35,7 @@ function knownHist(req, travelerId) {
   return null;
 }
 
-export async function travelerState(req, env, t, leg, { admin = false } = {}) {
+export async function travelerState(req, env, t, leg, { admin = false, ctx = null } = {}) {
   const db = env.DB;
   const cfg = config(env, t);
   const voter = await callerId(req, env, `vote|${leg.id}`);
@@ -124,6 +125,8 @@ export async function travelerState(req, env, t, leg, { admin = false } = {}) {
     // null = unchanged since the version the browser said it has (?h=traveler~key)
     stops: knownHist(req, t.id) === past.key ? null : stops,
     histKey: past.key,
+    // weather + daylight roughly where he is now (for the live cam)
+    weather: await weatherFor(from.lat + (dest.lat - from.lat) * progress, from.lon + (dest.lon - from.lon) * progress, ctx),
     stats: { kmTravelledBefore: Math.round(past.km * 10) / 10, citiesVisited: stops.length || 1 },
   };
   if (admin) out.admin = { override: cityOut(CITIES.get(leg.override_city_id)), plan: plan ? { to: cityOut(CITIES.get(plan.to)), by: plan.by, src: plan.route?.src ?? 'straight', km: plan.route?.km ?? null } : null, routeSrc: route?.src ?? null };

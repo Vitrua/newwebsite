@@ -30,7 +30,7 @@ import { callerId, corsHeaders, isAdmin, json, verifyTurnstile } from './util.js
 async function fullState(req, env, { admin = false, ctx = null } = {}) {
   const legs = await advanceAll(env.DB, env, Date.now(), ctx);
   const travelers = [];
-  for (const { traveler, leg } of legs) travelers.push(await travelerState(req, env, traveler, leg, { admin }));
+  for (const { traveler, leg } of legs) travelers.push(await travelerState(req, env, traveler, leg, { admin, ctx }));
   const cheers = await latestCheers(env);
   return { now: Date.now(), travelers, cheers, turnstile: Boolean(env.TURNSTILE_SECRET), moderation: env.COMMENTS_MODERATION === 'true' };
 }

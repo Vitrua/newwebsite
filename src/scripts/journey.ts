@@ -3,6 +3,8 @@ import 'leaflet/dist/leaflet.css';
 import { SITE } from '../config';
 import facts from '../data/facts.json';
 import { characterById, type Anim } from '../data/characters';
+import { initCam } from './cam';
+import type { Weather } from './cam';
 import { DEMO, MODE_ICON, MODE_LABEL, api, bus, countryName, escapeHtml, flag, fmtDuration, fmtShort, setAnim } from './common';
 import { clearTurnstile, turnstileToken } from './turnstile';
 
@@ -18,6 +20,7 @@ interface Traveler {
   poll: { closesAt: number; closed?: boolean; next?: City | null; options: Option[]; totalVotes: number; myVote: number | null };
   stops: { city: City; arrivedAt: number; chosenBy?: string; trail?: string }[];
   histKey?: string;
+  weather?: Weather | null;
   stats: { kmTravelledBefore: number; citiesVisited: number };
   boosts: Boost[];
 }
@@ -332,6 +335,7 @@ function turbo(t: Traveler) {
 const thanksLine = (name: string | null) => (name ? `Thank you, ${escapeHtml(name)}!` : 'Thank you, kind friend!');
 
 function thank(travelerId: string, name: string | null) {
+  bus.dispatchEvent(new CustomEvent('cam-thanks', { detail: { travelerId, name } }));
   say(travelerId, thanksLine(name), 9000);
   const dlg = document.getElementById('thanks-dialog');
   if (dlg) {
@@ -536,6 +540,7 @@ function tick() {
   if (!t) return;
   const at = now();
   const w = where(t, at);
+  bus.dispatchEvent(new CustomEvent('cam', { detail: { t, d: w.d, mode: w.mode, pos: w.pos, turbo: Boolean(turbo(t)), at } }));
   const left = t.leg.arriveAt - at;
   const p = t.leg.waiting ? Math.min(1, (at - t.leg.departAt) / (t.leg.arriveAt - t.leg.departAt)) : w.d;
   $('progress-bar').style.width = `${Math.max(0, p) * 100}%`;
@@ -727,6 +732,7 @@ function boot() {
       load();
     }
   });
+  initCam();
   setInterval(tick, 1000);
   // Refresh: every 60 s while someone is looking, every 5 min if they've been idle for 5 min, never in a hidden tab.
   // This keeps the API far inside Cloudflare's free daily limits.
