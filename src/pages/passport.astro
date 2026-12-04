@@ -1,0 +1,35 @@
+---
+import Base from '../layouts/Base.astro';
+import Window from '../components/Window.astro';
+---
+<Base title="Kugo's Passport" description="Every country Kugo has walked into, stamped." compact>
+  <Window id="passport" title="passport.exe - Kugo's Passport" icon="/img/ui/stamp.webp">
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <filter id="stamp-ink" x="-5%" y="-5%" width="110%" height="110%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="7" result="warp" />
+        <feDisplacementMap in="SourceGraphic" in2="warp" scale="2.4" xChannelSelector="R" yChannelSelector="G" result="wobble" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="1" seed="3" result="grain" />
+        <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.1 1.35" result="mask" />
+        <feComposite in="wobble" in2="mask" operator="in" />
+      </filter>
+    </svg>
+    <div class="pp-book">
+      <div class="pp-id crayon-box">
+        <img src="/sprites/kugo/icon.png" alt="" width="96" height="96" class="pp-photo" />
+        <dl>
+          <dt>Name</dt><dd id="pp-name">KUGO</dd>
+          <dt>Species</dt><dd>DUCKLING</dd>
+          <dt>Travelling since</dt><dd id="pp-since">-</dd>
+          <dt>Continents</dt><dd id="pp-conts">-</dd>
+        </dl>
+      </div>
+      <p class="pp-count" id="pp-count">…</p>
+      <div class="pp-stamps" id="stamps"><p class="ui">Opening the passport…</p></div>
+    </div>
+    <Fragment slot="status"><span class="grow">One stamp per country, dated on his first visit</span><a href="/supporters#postcards">Postcards</a></Fragment>
+  </Window>
+  <script>
+    import { startPassport } from '../scripts/passport';
+    startPassport();
+  </script>
+</Base>

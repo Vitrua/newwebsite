@@ -17,6 +17,8 @@ const { title, description = SITE.tagline, noindex = false, compact = false } = 
 const fullTitle = title ? `${title} · Vitrua.top` : 'Vitrua.top';
 const canonical = new URL(Astro.url.pathname, SITE.url).href;
 const year = new Date().getFullYear();
+// changes on every build, so share previews pick up the fresh picture of where Kugo is
+const buildId = Date.now().toString(36);
 
 // Desktop icons + taskbar + start menu share one list, so adding a section is one line.
 const nav = [
@@ -27,6 +29,8 @@ const nav = [
   { href: '/#drops', label: 'Bulletin', icon: '/img/ui/board.webp' },
   { href: '/#support', label: 'Feed the Duck', icon: '/img/ui/bread.webp' },
   { href: '/supporters', label: 'The Pond', icon: '/img/ui/pond.webp' },
+  { href: '/supporters#postcards', label: 'Postcards', icon: '/img/ui/stamp-big.webp' },
+  { href: '/passport', label: 'Passport', icon: '/img/ui/stamp.webp' },
 ];
 ---
 <!doctype html>
@@ -41,7 +45,11 @@ const nav = [
     <link rel="apple-touch-icon" href="/img/apple-touch-icon.png" />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
-    <meta property="og:image" content={new URL('/img/ui/hug-1.webp', SITE.url).href} />
+    <meta property="og:image" content={new URL(`/og.png?v=${buildId}`, SITE.url).href} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Where Kugo the duckling is walking right now" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#008080" />
     {noindex && <meta name="robots" content="noindex" />}
   </head>
@@ -112,6 +120,7 @@ const nav = [
         <li><hr /></li>
         <li><a role="menuitem" href="https://www.youtube.com/@Vitrua" rel="noopener"><span class="i" aria-hidden="true">▶️</span>YouTube channel</a></li>
         <li><a role="menuitem" href="/privacy"><img src="/img/ui/board.webp" alt="" />Privacy</a></li>
+        <li class="sm-games"><a role="menuitem" href="#" data-game="sweeper" title="Shh, it's a secret"><img src="/img/ui/ball.webp" alt="" />Duck Sweeper</a></li>
       </ul>
     </div>
 

@@ -24,7 +24,13 @@ function startMenu() {
     }
   });
   menu.addEventListener('click', (e) => {
-    if ((e.target as HTMLElement).closest('a')) set(false);
+    const a = (e.target as HTMLElement).closest('a');
+    if (!a) return;
+    set(false);
+    if (a.dataset.game === 'sweeper') {
+      e.preventDefault();
+      import('./sweeper').then((m) => m.openSweeper());
+    }
   });
 }
 

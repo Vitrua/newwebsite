@@ -7,9 +7,9 @@ import { DEMO, api, bus, countryName } from './common';
 import { type Fest, type Particles, arcAzimuth, festivities, moonArc, sunDeclination, sunNoonElevation, sunTimes } from './cam-calendar';
 
 // ───────── types coming from the map script ─────────
-interface City { id: number; name: string; cc: string; lat: number; lon: number; pop: number }
+export interface City { id: number; name: string; cc: string; lat: number; lon: number; pop: number }
 export interface Weather { temp: number | null; code: number; wind: number; cloud: number; precip: number; isDay: boolean; sunrise: number | null; sunset: number | null; elevation: number; utcOffset: number }
-interface CamTraveler {
+export interface CamTraveler {
   id: string;
   name: string;
   leg: { id: number; from: City; to: City; distanceKm: number; waiting: boolean; arriveAt: number };
@@ -1040,10 +1040,15 @@ class Cam {
   wasTurbo = false;
   fidgetAt = Date.now() + 25e3;
 
-  constructor() {
-    this.stage = $('cam-stage')!;
-    this.back = $('cam-back') as HTMLCanvasElement;
-    this.front = $('cam-front') as HTMLCanvasElement;
+  /** offscreen: a hidden copy that only draws on request (for postcards); it never touches the page. */
+  offscreen: boolean;
+  constructor(offscreen = false) {
+    this.offscreen = offscreen;
+    const el = (id: string, tag: string) => (offscreen ? document.createElement(tag) : $(id)!);
+    this.stage = el('cam-stage', 'div');
+    this.back = el('cam-back', 'canvas') as HTMLCanvasElement;
+    this.front = el('cam-front', 'canvas') as HTMLCanvasElement;
+    if (offscreen) this.dpr = 2;
     for (const c of [this.back, this.front]) {
       c.width = W * this.dpr;
       c.height = H * this.dpr;
@@ -1052,9 +1057,11 @@ class Cam {
     this.fctx = this.front.getContext('2d')!;
     this.bctx.scale(this.dpr, this.dpr);
     this.fctx.scale(this.dpr, this.dpr);
-    this.duckEl = $('cam-duck')!;
+    this.duckEl = el('cam-duck', 'div');
     this.duck = new Duck(this.duckEl);
     this.duck.set(LOOKS.normal, { band: false, bow: false, umbrella: false });
+    for (let i = 0; i < 8; i++) this.dashes.push(1 + i * 1.7);
+    if (offscreen) return;
     const resize = () => this.stage.style.setProperty('--k', String((this.stage.clientWidth * 0.5) / RIG.w));
     new ResizeObserver(resize).observe(this.stage);
     resize();
@@ -1063,7 +1070,6 @@ class Cam {
       this.loop();
     }).observe(this.stage);
     document.addEventListener('visibilitychange', () => this.loop());
-    for (let i = 0; i < 8; i++) this.dashes.push(1 + i * 1.7);
   }
 
   // ───── data from the map, once per second ─────
@@ -1252,6 +1258,7 @@ class Cam {
       umbrella: (e.rain || e.snow) && e.mode !== 'swim' && e.mode !== 'fly',
       hat: e.fest.hat,
     });
+    if (this.offscreen) return;
     const cap = $('cam-caption')!;
     const text = r?.caption ?? this.ambientCaption;
     if (cap.textContent !== text) {
@@ -1263,6 +1270,7 @@ class Cam {
   }
 
   info(e: Env) {
+    if (this.offscreen) return;
     const w = e.weather;
     const bits = [hhmm(e.local)];
     if (w?.temp != null) bits.unshift(`${Math.round(w.temp)}°C`);
@@ -1298,6 +1306,7 @@ class Cam {
   }
 
   loop() {
+    if (this.offscreen) return;
     const run = this.visible && !document.hidden && !reduced;
     if (run && !this.raf) {
       this.last = performance.now();
@@ -1955,4 +1964,58 @@ export function initCam() {
     cam?.react('love', `when ${n ?? 'someone'} joins the pond`, 5000);
     cam?.react('star', 'thank you thank you thank you', 4000, true);
   });
+}
+
+
+// ───────── postcards: the same scene, drawn once off-screen ─────────
+let rigImg: Promise<HTMLImageElement> | null = null;
+const loadImg = (src: string) =>
+  new Promise<HTMLImageElement>((ok, bad) => {
+    const im = new Image();
+    im.onload = () => ok(im);
+    im.onerror = bad;
+    im.src = src;
+  });
+
+/** Kugo, happy, drawn straight from the puppet atlas. */
+async function drawKugo(g: CanvasRenderingContext2D, x: number, bottom: number, width: number) {
+  rigImg ??= loadImg('/img/cam/kugo-rig.webp');
+  const atlas = await rigImg;
+  const look = LOOKS.happy;
+  const on = new Set(['Body', 'Seam L', 'Seam R', 'Foot L', 'Foot R', 'Blush L', 'Blush R', 'Brow L', 'Brow R', 'Wing L', 'Wing R', 'Crest', look.beak, 'Beak Top', `Eye L ${look.eyes}`, `Eye R ${look.eyes}`, 'Sparkle']);
+  const k = width / RIG.w;
+  const x0 = x - width / 2, y0 = bottom - RIG.h * k;
+  for (const n of RIG.order as readonly string[]) {
+    if (!on.has(n)) continue;
+    const p = (RIG.parts as Record<string, readonly number[]>)[n];
+    if (p) g.drawImage(atlas, p[0], p[1], p[2], p[3], x0 + p[4] * k, y0 + p[5] * k, p[2] * k, p[3] * k);
+  }
+}
+
+/**
+ * The live-cam picture of Kugo in a city he reached, at the moment he arrived (720×480).
+ * `t` is the traveler from /api/state; only its name, speeds and stats are used.
+ */
+export async function postcardScene(t: CamTraveler, city: City, next: City | null, arrivedAt: number): Promise<HTMLCanvasElement> {
+  const c = new Cam(true);
+  const tick: CamTick = {
+    t: { ...t, terrain: null, weather: null, poll: { ...t.poll, next: null }, leg: { ...t.leg, id: -1, from: city, to: next ?? city, arriveAt: arrivedAt + 3600e3, waiting: false } },
+    d: 0, mode: 'idle', pos: [city.lat, city.lon], turbo: false, at: arrivedAt + 60e3, heading: null, trail: null, resting: true,
+  } as CamTick;
+  // the backdrop and doodles load as images: give them a moment, keep the scene ticking meanwhile
+  for (let i = 0; i < 40; i++) {
+    c.update(tick);
+    for (let j = 0; j < 4; j++) c.draw(1 / 20);
+    await new Promise((ok) => setTimeout(ok, 40));
+    if (i > 12 && c.backdrop) break;
+  }
+  for (let j = 0; j < 30; j++) c.draw(1 / 20);
+  const out = document.createElement('canvas');
+  out.width = W * 2;
+  out.height = H * 2;
+  const g = out.getContext('2d')!;
+  g.drawImage(c.back, 0, 0, out.width, out.height);
+  await drawKugo(g, out.width / 2, out.height * 1.04, out.width * 0.5);
+  g.drawImage(c.front, 0, 0, out.width, out.height);
+  return out;
 }

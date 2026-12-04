@@ -3,7 +3,6 @@ import 'leaflet/dist/leaflet.css';
 import { SITE } from '../config';
 import facts from '../data/facts.json';
 import { characterById, type Anim } from '../data/characters';
-import { initCam } from './cam';
 import type { Weather } from './cam';
 import { DEMO, MODE_ICON, MODE_LABEL, api, bus, countryName, escapeHtml, flag, fmtDuration, fmtShort, setAnim } from './common';
 import { clearTurnstile, turnstileToken } from './turnstile';
@@ -597,7 +596,7 @@ function tick() {
     const first = !wasResting.has(t.id);
     wasResting.set(t.id, rest);
     renderPoll(t);
-    if (rest && !first) say(t.id, `Arrived in <b>${escapeHtml(t.leg.from.name)}</b>!`, 9000);
+    if (rest && !first) say(t.id, `Arrived in <b>${escapeHtml(t.leg.from.name)}</b>! I sent you a postcard`, 9000);
   }
   if (left <= -8000 && !arrivalLoaded.has(t.leg.id)) {
     arrivalLoaded.add(t.leg.id);
@@ -649,6 +648,14 @@ function tick() {
 let reloading = false;
 const pollClosedShown = new Set<number>();
 const announced = new Set<number>();
+// the postcard from the city he just reached
+document.addEventListener('click', (e) => {
+  if (!(e.target as HTMLElement).closest('#pc-open')) return;
+  const t = sel();
+  if (!t?.stops?.length) return;
+  const i = t.stops.findLastIndex((x) => x.city.id === t.leg.from.id);
+  import('./postcards').then((m) => m.openPostcard(t as never, i >= 0 ? i : t.stops.length - 1));
+});
 const wasResting = new Map<string, boolean>();
 const arrivalLoaded = new Set<number>();
 let lastWinnerCheck = 0;
@@ -708,7 +715,7 @@ function renderPoll(t: Traveler) {
   const rest = resting(t);
   res.hidden = !closed && !rest;
   res.innerHTML = rest
-    ? `${escapeHtml(t.name)} arrived in <b>${flag(t.leg.from.cc)} ${escapeHtml(t.leg.from.name)}</b>! Exploring the city for a bit, then off to <b>${flag(t.leg.to.cc)} ${escapeHtml(t.leg.to.name)}</b>.`
+    ? `${escapeHtml(t.name)} arrived in <b>${flag(t.leg.from.cc)} ${escapeHtml(t.leg.from.name)}</b>! Exploring the city for a bit, then off to <b>${flag(t.leg.to.cc)} ${escapeHtml(t.leg.to.name)}</b>.${t.stops?.length ? ` <button class="btn duck" type="button" id="pc-open">Read his postcard</button>` : ''}`
     : !closed ? '' : t.poll.next
     ? `Votes are in! Next stop after ${escapeHtml(t.leg.to.name)}: <b>${flag(t.poll.next.cc)} ${escapeHtml(t.poll.next.name)}</b>. ${escapeHtml(t.name)} is planning the route. A new round opens when he arrives.`
     : `Votes are in! ${escapeHtml(t.name)} is counting them and planning the route…`;
@@ -798,7 +805,16 @@ function boot() {
       load();
     }
   });
-  initCam();
+  // the live cam (the heaviest part of the page) only loads and runs once it scrolls into view
+  const stage = document.getElementById('cam-stage');
+  if (stage) {
+    const io = new IntersectionObserver((es) => {
+      if (!es.some((e) => e.isIntersecting)) return;
+      io.disconnect();
+      import('./cam').then((m) => m.initCam());
+    }, { rootMargin: '200px' });
+    io.observe(stage);
+  }
   setInterval(tick, 1000);
   // Refresh: every 60 s while someone is looking, every 5 min if they've been idle for 5 min, never in a hidden tab.
   // This keeps the API far inside Cloudflare's free daily limits.
