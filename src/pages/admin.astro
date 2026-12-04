@@ -111,12 +111,11 @@ import Window from '../components/Window.astro';
           r = await call('/api/admin/redraw', { traveler: traveler(), all, after });
           sum.redrawn += r.redrawn; sum.sea += r.sea; sum.failed += r.failed;
           after = r.next;
-        } while (all && r.remaining > 0);
+        } while (r.remaining > 0);
         show(r.state);
         const parts = [`${sum.redrawn} redrawn`];
-        if (sum.sea) parts.push(`${sum.sea} over the sea (kept straight)`);
+        if (sum.sea) parts.push(`${sum.sea} of them across the sea`);
         if (sum.failed) parts.push(`${sum.failed} failed (service busy? try again later)`);
-        if (!all && r.remaining) parts.push(`${r.remaining} more: press again`);
         msg(sum.redrawn + sum.sea + sum.failed ? `Done: ${parts.join(', ')}.` : 'Nothing to redraw: every trip already has its route.');
       } catch (e: any) { msg(e.message, true); }
     }
