@@ -31,6 +31,10 @@ function startMenu() {
       e.preventDefault();
       import('./sweeper').then((m) => m.openSweeper());
     }
+    if (a.dataset.game === 'ducklings') {
+      e.preventDefault();
+      import('./ducklings').then((m) => m.openDucklings());
+    }
   });
 }
 

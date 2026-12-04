@@ -15,10 +15,17 @@ import { SITE } from '../config';
     <Fragment slot="status"><span class="grow" id="pond-status">…</span></Fragment>
   </Window>
 
-  <Window id="postcards" title="postcards.exe - Postcards from Kugo" icon="/img/ui/stamp.webp">
-    <p style="margin:0 0 .6rem">At every city he reaches, Kugo sends a postcard. Pick one to open, download or share it. Collect his stamps in the <a href="/passport">passport</a>.</p>
-    <div class="pc-grid" id="pc-grid"><p class="ui">…</p></div>
-    <Fragment slot="status"><span class="grow" id="pc-status">Postcards are drawn in your browser</span></Fragment>
+  <Window id="join" title="join_the_pond.exe" icon="/img/ui/bread.webp">
+    <div class="support">
+      {SITE.support.filter((s) => !s.hidden).map((s) => (
+        <div class="card crayon-box" style={s.kind === 'member' ? '--c:var(--title2)' : ''}>
+          <h3><img src={s.icon} alt="" />{s.label}</h3>
+          {s.blurb && <p style="margin:0">{s.blurb}</p>}
+          {s.url ? <a class={`btn ${s.kind === 'member' ? 'sky' : 'duck'}`} href={s.url} rel="noopener" target="_blank" style="margin-top:auto">{s.cta}</a>
+                 : <span class="soon">coming soon</span>}
+        </div>
+      ))}
+    </div>
   </Window>
 
   <Window id="boards" title="hall_of_fame.exe - Countries cheering for Kugo" icon="/img/ui/megaphone.webp">
@@ -39,17 +46,9 @@ import { SITE } from '../config';
     <Fragment slot="status"><span class="grow" id="lb-status">Weeks start on Monday</span></Fragment>
   </Window>
 
-  <Window id="join" title="join_the_pond.exe" icon="/img/ui/bread.webp">
-    <div class="support">
-      {SITE.support.filter((s) => !s.hidden).map((s) => (
-        <div class="card crayon-box" style={s.kind === 'member' ? '--c:var(--title2)' : ''}>
-          <h3><img src={s.icon} alt="" />{s.label}</h3>
-          {s.blurb && <p style="margin:0">{s.blurb}</p>}
-          {s.url ? <a class={`btn ${s.kind === 'member' ? 'sky' : 'duck'}`} href={s.url} rel="noopener" target="_blank" style="margin-top:auto">{s.cta}</a>
-                 : <span class="soon">coming soon</span>}
-        </div>
-      ))}
-    </div>
+  <Window id="postcards" title="postcards.exe - Postcards from Kugo" icon="/img/ui/postcard.webp">
+    <div class="pc-grid" id="pc-grid"><p class="ui">…</p></div>
+    <Fragment slot="status"><span class="grow" id="pc-status"></span><a href="/passport">Passport</a></Fragment>
   </Window>
 
   <script>
@@ -62,7 +61,7 @@ import { SITE } from '../config';
         const st = await api<{ travelers: any[] }>('/api/state');
         const t = st.travelers.find((x) => x.id === 'kugo') ?? st.travelers[0];
         postcardGallery(grid, t);
-        document.getElementById('pc-status')!.textContent = `${t.stops?.length ?? 0} postcards · drawn in your browser`;
+        document.getElementById('pc-status')!.textContent = `${t.stops?.length ?? 0} postcards`;
       } catch {
         grid.innerHTML = '<p class="ui">The post office is closed right now. Try again later.</p>';
       }

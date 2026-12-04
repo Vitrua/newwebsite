@@ -3,7 +3,7 @@ import Base from '../layouts/Base.astro';
 import Window from '../components/Window.astro';
 ---
 <Base title="Kugo's Passport" description="Every country Kugo has walked into, stamped." compact>
-  <Window id="passport" title="passport.exe - Kugo's Passport" icon="/img/ui/stamp.webp">
+  <Window id="passport" title="passport.exe - Kugo's Passport" icon="/img/ui/passport.webp">
     <svg width="0" height="0" style="position:absolute" aria-hidden="true">
       <filter id="stamp-ink" x="-5%" y="-5%" width="110%" height="110%">
         <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="7" result="warp" />
@@ -22,6 +22,7 @@ import Window from '../components/Window.astro';
           <dt>Travelling since</dt><dd id="pp-since">-</dd>
           <dt>Continents</dt><dd id="pp-conts">-</dd>
         </dl>
+        <img src="/img/ui/passport-big.webp" alt="" width="101" height="150" class="pp-cover" />
       </div>
       <p class="pp-count" id="pp-count">…</p>
       <div class="pp-stamps" id="stamps"><p class="ui">Opening the passport…</p></div>

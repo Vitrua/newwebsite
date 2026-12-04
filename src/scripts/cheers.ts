@@ -31,7 +31,13 @@ function update(list: Cheer[]) {
   initialDone = true;
   cheers = list;
   const newest = cheers[0];
-  if (!initial && newest && newest.createdAt > lastSeen) bus.dispatchEvent(new CustomEvent('cheer', { detail: newest }));
+  // every cheer that arrived since the last check gets its own plane (oldest first, at most 3)
+  if (!initial)
+    cheers
+      .filter((c) => c.createdAt > lastSeen)
+      .slice(0, 3)
+      .reverse()
+      .forEach((c) => bus.dispatchEvent(new CustomEvent('cheer', { detail: c })));
   lastSeen = Math.max(lastSeen, newest?.createdAt ?? 0);
   render(initial ? undefined : newest?.id);
   bus.dispatchEvent(new CustomEvent('cheers', { detail: cheers }));
