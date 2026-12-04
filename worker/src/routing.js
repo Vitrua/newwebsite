@@ -202,14 +202,15 @@ async function ors(a, b, env) {
 const SERVICES = { osrm, valhalla, ors };
 
 /** Ask the routing services in turn for a walking route; null if none gives a sensible one. */
-async function askServices(a, b, cfg, env, log) {
+async function askServices(a, b, cfg, env, log, { coastHop = false } = {}) {
   const crow = distanceKm(a, b);
   const order = String(env.ROUTERS ?? 'osrm,valhalla,ors').split(',').map((s) => s.trim()).filter((s) => SERVICES[s]);
   for (const name of order) {
     try {
       const { pts, km } = await SERVICES[name](a, b, env);
       if (!pts || pts.length < 2 || !(km > 0)) throw new Error('empty');
-      if (km < crow * 0.8 || km > crow * cfg.maxRouteRatio) throw new Error(`detour ${(km / crow).toFixed(2)}x`);
+      // (a hop to the seafront ends at the nearest road, so it can be much shorter than the line)
+      if ((!coastHop && km < crow * 0.8) || km > Math.max(crow * cfg.maxRouteRatio, coastHop ? 8 : 0)) throw new Error(`detour ${(km / crow).toFixed(2)}x`);
       return { pts, km, src: name };
     } catch (e) {
       log.warn?.(`route ${a.name ?? ''} → ${b.name ?? ''} via ${name} failed: ${e.message}`);
@@ -255,25 +256,41 @@ const MAX_LAND_PIECES = 4; // street lookups per sea trip (each is one free requ
 async function seaRoute(a, b, straight, cfg, env, log) {
   const dist = straight.distanceKm;
   const at = (f) => (f <= 0 ? a : f >= 1 ? b : interpolate(a, b, f));
+  // a city right on the shore can look like sea on the coarse land map: he still walks to the seafront first
+  // (a street route to a point ~3 km out at sea ends on the nearest coastal road)
+  const segsIn = straight.segments.map((sg) => ({ ...sg }));
+  const hop = Math.min(0.3, 3 / dist);
+  const hops = new Set();
+  if (segsIn[0].mode !== 'walk') {
+    segsIn[0].d0 = hop;
+    segsIn.unshift({ mode: 'walk', d0: 0, d1: hop });
+    hops.add(segsIn[0]);
+  }
+  if (segsIn[segsIn.length - 1].mode !== 'walk') {
+    segsIn[segsIn.length - 1].d1 = 1 - hop;
+    segsIn.push({ mode: 'walk', d0: 1 - hop, d1: 1 });
+    hops.add(segsIn[segsIn.length - 1]);
+  }
   // the longest land pieces get real streets
-  const land = straight.segments.filter((sg) => sg.mode === 'walk' && (sg.d1 - sg.d0) * dist >= 3);
-  const routed = new Set([...land].sort((x, y) => y.d1 - y.d0 - (x.d1 - x.d0)).slice(0, MAX_LAND_PIECES));
+  const land = segsIn.filter((sg) => sg.mode === 'walk' && !hops.has(sg) && (sg.d1 - sg.d0) * dist >= 3);
+  const routed = new Set([...hops, ...[...land].sort((x, y) => y.d1 - y.d0 - (x.d1 - x.d0)).slice(0, MAX_LAND_PIECES - hops.size)]);
   // 1. street pieces (null = crossed in a straight line)
   const pieces = [];
   const srcs = new Set();
-  for (const sg of straight.segments) {
+  for (const sg of segsIn) {
     if (!routed.has(sg)) {
       pieces.push(null);
       continue;
     }
     const p = at(sg.d0), q = at(sg.d1);
-    const r = await askServices(p, q, cfg, env, log);
+    const r = await askServices(p, q, cfg, env, log, { coastHop: hops.has(sg) });
     if (!r) {
       pieces.push(null);
       continue;
     }
     srcs.add(r.src);
     // start/end exactly at a city marker; at the coast, the streets start where the road does
+    // (a seafront hop away from the city starts at the city and ends on the coastal road, and the other way round)
     pieces.push({ pts: [...(sg.d0 <= 0 ? [[a.lat, a.lon]] : []), ...r.pts, ...(sg.d1 >= 1 ? [[b.lat, b.lon]] : [])], km: r.km });
   }
   if (!srcs.size) return null; // nothing better than the plain straight line
