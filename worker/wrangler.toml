@@ -17,7 +17,7 @@ database_id = "2e97d4d6-fe27-4662-8d75-80d778fd7712"
 [vars]
 # Journey (per-traveler start cities live in src/travelers.js)
 WALK_KMH = "4.8"                 # waddling on land
-SWIM_KMH = "2.5"                 # short water stretches (rivers, lagoons, bays)
+SWIM_KMH = "6"                   # short water stretches (rivers, lagoons, bays)
 FLY_KMH = "35"                   # open sea
 FLY_MIN_WATER_KM = "25"          # water longer than this is flown over, shorter is swum
 START_WAIT_HOURS = "24"          # how long a new traveler waits in its start city for the first vote

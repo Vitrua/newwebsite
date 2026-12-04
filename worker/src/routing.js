@@ -2,7 +2,7 @@
 // for a walking route to the winning city, simplifies it and stores it on the leg. Every visitor then gets
 // the same path, so Kugo is in the same spot for everyone. If no service answers sensibly, or the trip
 // crosses the sea, the straight-line route (walk/swim/fly) is used instead.
-import { distanceKm, isSeaTrip, routeBetween } from './geo.js';
+import { distanceKm, interpolate, isSeaTrip, routeBetween } from './geo.js';
 import { isLand } from './land.js';
 
 const UA = 'Vitrua.top Kugo journey (https://vitrua.top)';
@@ -201,42 +201,142 @@ async function ors(a, b, env) {
 
 const SERVICES = { osrm, valhalla, ors };
 
-/**
- * Find a street route from `a` to `b`. Returns null when the straight line should be used instead:
- * the trip crosses the sea, no service answered, or the answer looks wrong (a huge detour).
- * Result: { src, km, hours, path (polyline), trail (polyline), segs: [[mode, d0, d1]], kmBy }
- */
-export async function streetRoute(a, b, cfg, env, log = console) {
-  const straight = routeBetween(a, b, cfg);
+/** Ask the routing services in turn for a walking route; null if none gives a sensible one. */
+async function askServices(a, b, cfg, env, log) {
   const crow = distanceKm(a, b);
-  // mostly across the sea: Kugo flies, no streets needed (a small bay on the way is fine: he walks around it)
-  if (isSeaTrip(straight)) return null;
-  if (crow < 0.5) return null;
   const order = String(env.ROUTERS ?? 'osrm,valhalla,ors').split(',').map((s) => s.trim()).filter((s) => SERVICES[s]);
   for (const name of order) {
     try {
       const { pts, km } = await SERVICES[name](a, b, env);
       if (!pts || pts.length < 2 || !(km > 0)) throw new Error('empty');
       if (km < crow * 0.8 || km > crow * cfg.maxRouteRatio) throw new Error(`detour ${(km / crow).toFixed(2)}x`);
-      // the service starts at the nearest street; start and end exactly at the city markers
-      const full = [[a.lat, a.lon], ...pts, [b.lat, b.lon]];
-      const path = simplifyTo(full, MAX_POINTS, PATH_TOL_DEG);
-      const { segments, km: kmBy } = pathSegments(path, km, cfg);
-      const hours = kmBy.walk / cfg.walkKmh + kmBy.swim / cfg.swimKmh + kmBy.fly / cfg.flyKmh;
-      return {
-        src: name,
-        km: Math.round(km * 10) / 10,
-        hours,
-        path: encodePolyline(path),
-        trail: encodePolyline(simplifyTo(path, TRAIL_POINTS, TRAIL_TOL_DEG)),
-        segs: segments.map((s) => [s.mode, Math.round(s.d0 * 1e5) / 1e5, Math.round(s.d1 * 1e5) / 1e5]),
-        kmBy,
-      };
+      return { pts, km, src: name };
     } catch (e) {
-      log.warn?.(`route ${a.name} → ${b.name} via ${name} failed: ${e.message}`);
+      log.warn?.(`route ${a.name ?? ''} → ${b.name ?? ''} via ${name} failed: ${e.message}`);
     }
   }
   return null;
+}
+
+/** Points on the straight line from a to b, about every `stepKm` (so long sea crossings curve on the map). */
+function straightPts(a, b, stepKm = 20) {
+  const n = Math.max(1, Math.ceil(distanceKm(a, b) / stepKm));
+  const out = [];
+  for (let i = 0; i <= n; i++) {
+    const p = interpolate(a, b, i / n);
+    out.push([p.lat, p.lon]);
+  }
+  return out;
+}
+
+/** Turn a list of points (with its length on the ground) into the stored route. */
+function finish(src, full, km, cfg) {
+  const path = simplifyTo(full, MAX_POINTS, PATH_TOL_DEG);
+  const { segments, km: kmBy } = pathSegments(path, km, cfg);
+  return {
+    src,
+    km: Math.round(km * 10) / 10,
+    hours: kmBy.walk / cfg.walkKmh + kmBy.swim / cfg.swimKmh + kmBy.fly / cfg.flyKmh,
+    path: encodePolyline(path),
+    trail: encodePolyline(simplifyTo(path, TRAIL_POINTS, TRAIL_TOL_DEG)),
+    segs: segments.map((s) => [s.mode, Math.round(s.d0 * 1e5) / 1e5, Math.round(s.d1 * 1e5) / 1e5]),
+    kmBy,
+  };
+}
+
+const MAX_LAND_PIECES = 4; // street lookups per sea trip (each is one free request)
+
+/**
+ * Across the sea: walk real streets to the coast, cross the water in a straight line (swim or fly),
+ * then walk real streets again from the far coast to the city. Islands on the way are walked too.
+ * The crossing goes straight to where the streets start, so he never walks on water: street pieces are
+ * walked, crossings are swum (short) or flown (long), whatever the coarse land map says.
+ */
+async function seaRoute(a, b, straight, cfg, env, log) {
+  const dist = straight.distanceKm;
+  const at = (f) => (f <= 0 ? a : f >= 1 ? b : interpolate(a, b, f));
+  // the longest land pieces get real streets
+  const land = straight.segments.filter((sg) => sg.mode === 'walk' && (sg.d1 - sg.d0) * dist >= 3);
+  const routed = new Set([...land].sort((x, y) => y.d1 - y.d0 - (x.d1 - x.d0)).slice(0, MAX_LAND_PIECES));
+  // 1. street pieces (null = crossed in a straight line)
+  const pieces = [];
+  const srcs = new Set();
+  for (const sg of straight.segments) {
+    if (!routed.has(sg)) {
+      pieces.push(null);
+      continue;
+    }
+    const p = at(sg.d0), q = at(sg.d1);
+    const r = await askServices(p, q, cfg, env, log);
+    if (!r) {
+      pieces.push(null);
+      continue;
+    }
+    srcs.add(r.src);
+    // start/end exactly at a city marker; at the coast, the streets start where the road does
+    pieces.push({ pts: [...(sg.d0 <= 0 ? [[a.lat, a.lon]] : []), ...r.pts, ...(sg.d1 >= 1 ? [[b.lat, b.lon]] : [])], km: r.km });
+  }
+  if (!srcs.size) return null; // nothing better than the plain straight line
+  // 2. join them: straight crossings between the street pieces (and to the cities if no street reached them)
+  const parts = []; // { mode, pts, km }
+  let cur = [a.lat, a.lon];
+  for (let k = 0; k < pieces.length; k++) {
+    const pc = pieces[k];
+    if (!pc) continue;
+    const start = pc.pts[0];
+    if (hav(cur, start) > 0.05) parts.push({ mode: 'cross', pts: straightPts({ lat: cur[0], lon: cur[1] }, { lat: start[0], lon: start[1] }) });
+    parts.push({ mode: 'walk', pts: pc.pts, km: pc.km });
+    cur = pc.pts[pc.pts.length - 1];
+  }
+  if (hav(cur, [b.lat, b.lon]) > 0.05) parts.push({ mode: 'cross', pts: straightPts({ lat: cur[0], lon: cur[1] }, b) });
+  // 3. lengths, modes, and where each part starts and ends along the path
+  const len = (pts) => pts.reduce((s, p, i) => (i ? s + hav(pts[i - 1], p) : 0), 0);
+  for (const pt of parts) {
+    pt.geo = len(pt.pts);
+    if (pt.mode === 'cross') pt.mode = pt.geo >= cfg.flyMinWaterKm ? 'fly' : 'swim';
+    pt.km ??= pt.geo;
+  }
+  const geoTotal = parts.reduce((s, pt) => s + pt.geo, 0) || 1;
+  const kmTotal = parts.reduce((s, pt) => s + pt.km, 0);
+  const full = [];
+  for (const pt of parts) full.push(...(full.length ? pt.pts.slice(1) : pt.pts));
+  const segs = [];
+  const kmBy = { walk: 0, swim: 0, fly: 0 };
+  let d = 0;
+  parts.forEach((pt, i) => {
+    const d0 = d;
+    d = i === parts.length - 1 ? 1 : d + pt.geo / geoTotal;
+    kmBy[pt.mode] += pt.km;
+    const last = segs[segs.length - 1];
+    if (last && last[0] === pt.mode) last[2] = d;
+    else segs.push([pt.mode, d0, d]);
+  });
+  const path = simplifyTo(full, MAX_POINTS, PATH_TOL_DEG);
+  return {
+    src: `sea+${[...srcs].join('+')}`,
+    km: Math.round(kmTotal * 10) / 10,
+    hours: kmBy.walk / cfg.walkKmh + kmBy.swim / cfg.swimKmh + kmBy.fly / cfg.flyKmh,
+    path: encodePolyline(path),
+    trail: encodePolyline(simplifyTo(path, TRAIL_POINTS, TRAIL_TOL_DEG)),
+    segs: segs.map(([m, d0, d1]) => [m, Math.round(d0 * 1e5) / 1e5, Math.round(d1 * 1e5) / 1e5]),
+    kmBy,
+  };
+}
+
+/**
+ * Find a street route from `a` to `b`. Returns null when the straight line should be used instead:
+ * no service answered, or the answer looks wrong (a huge detour).
+ * Trips mostly across the sea walk streets to the coast, cross the water, and walk streets again.
+ * Result: { src, km, hours, path (polyline), trail (polyline), segs: [[mode, d0, d1]], kmBy }
+ */
+export async function streetRoute(a, b, cfg, env, log = console) {
+  const straight = routeBetween(a, b, cfg);
+  if (distanceKm(a, b) < 0.5) return null;
+  if (isSeaTrip(straight)) return seaRoute(a, b, straight, cfg, env, log);
+  const r = await askServices(a, b, cfg, env, log);
+  if (!r) return null;
+  // the service starts at the nearest street; start and end exactly at the city markers
+  return finish(r.src, [[a.lat, a.lon], ...r.pts, [b.lat, b.lon]], r.km, cfg);
 }
 
 /** Point at fraction `f` (0..1) of the distance along an encoded path (decoded paths are cached). */

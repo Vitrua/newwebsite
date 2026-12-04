@@ -12,7 +12,7 @@ export function config(env, traveler = {}) {
   return {
     startCityId: traveler.startCityId ?? n(env.START_CITY_ID, 3164603),
     walkKmh: traveler.walkKmh ?? n(env.WALK_KMH, 4.8),
-    swimKmh: traveler.swimKmh ?? n(env.SWIM_KMH, 2.5),
+    swimKmh: traveler.swimKmh ?? n(env.SWIM_KMH, 6),
     flyKmh: traveler.flyKmh ?? n(env.FLY_KMH, 35),
     flyMinWaterKm: n(env.FLY_MIN_WATER_KM, 25),
     startWaitHours: traveler.startWaitHours ?? n(env.START_WAIT_HOURS, 24),
