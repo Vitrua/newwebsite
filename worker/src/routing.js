@@ -161,8 +161,9 @@ const timeout = (ms) => AbortSignal.timeout(ms);
 
 async function osrm(a, b, env) {
   const base = (env.OSRM_URL || 'https://routing.openstreetmap.de/routed-foot').replace(/\/+$/, '');
-  // full street detail for normal hops; very long trips get OSRM's lighter overview (keeps the CPU small)
-  const overview = distanceKm(a, b) <= 150 ? 'full' : 'simplified';
+  // full street detail (long raw paths are thinned before simplifying, so the CPU stays small);
+  // only huge trips get OSRM's light overview, which cuts corners across valleys
+  const overview = distanceKm(a, b) <= 500 ? 'full' : 'simplified';
   const url = `${base}/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=${overview}&geometries=polyline6&steps=false`;
   const r = await fetch(url, { headers: { 'User-Agent': UA, Referer: 'https://vitrua.top/' }, signal: timeout(9000) });
   if (!r.ok) throw new Error(`osrm ${r.status}`);
