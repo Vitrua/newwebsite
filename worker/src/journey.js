@@ -129,13 +129,15 @@ export async function planNext(db, env, t, leg, { force = false } = {}) {
  * The current trip gets its full street path but keeps its arrival time. At most `limit` trips per call,
  * one per second, to be gentle with the free routing servers.
  */
-export async function redrawRoutes(db, env, t, { limit = 4, all = false, after = 0 } = {}) {
+export async function redrawRoutes(db, env, t, { limit = 4, all = false, current = false, after = 0 } = {}) {
   const cfg = config(env, t);
   // all = redraw every trip again (e.g. after making routes sharper), `after` = continue from this seq
   // (a few trips per call: each sea trip can need several street lookups, and a call may only make ~50 requests)
   const { results } = await db
     .prepare(
-      all
+      current
+        ? "SELECT * FROM legs WHERE traveler = ? AND from_id != to_id AND seq > ? AND status = 'active'"
+        : all
         ? "SELECT * FROM legs WHERE traveler = ? AND from_id != to_id AND seq > ? ORDER BY seq"
         : // trips never drawn, and sea trips that used to be left as a straight line (trail = '')
           "SELECT * FROM legs WHERE traveler = ? AND from_id != to_id AND seq > ? AND ((status = 'done' AND (trail IS NULL OR trail = '')) OR (status = 'active' AND route IS NULL)) ORDER BY seq",
