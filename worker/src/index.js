@@ -20,7 +20,7 @@
 //   POST /api/admin/supporters/:id  { name?, showName?, hidden?, memberUntil? }
 import { adminListCheers, adminSetCheer, latestCheers, listCheers, postCheer } from './cheers.js';
 import { CITIES, searchCities } from './geo.js';
-import { activeLeg, advanceAll, advanceTraveler, config, planNext, pollClosesAt, redrawRoutes } from './journey.js';
+import { activeLeg, advanceAll, advanceTraveler, config, planNext, pollClosesAt, redrawRoutes, visitedSet } from './journey.js';
 import { clearHistoryCache, cityOut, travelerState } from './state.js';
 import { adminAddSupporter, adminEditSupporter, adminListSupporters, githubWebhook, kofiWebhook, listSupporters, polarWebhook } from './supporters.js';
 import { count, leaderboard } from './stats.js';
@@ -92,6 +92,7 @@ async function handle(req, env, ctx) {
       if (cityId !== null && !CITIES.has(cityId)) return json({ error: 'Unknown city' }, 400, req, env);
       const leg = await advanceTraveler(env.DB, env, t);
       if (cityId === leg.to_id) return json({ error: `${t.name} is already heading there.` }, 400, req, env);
+      if (cityId !== null && (await visitedSet(env.DB, t.id)).has(cityId)) return json({ error: `${t.name} has already been to ${CITIES.get(cityId).name}: he never goes back.` }, 400, req, env);
       await env.DB.prepare('UPDATE legs SET override_city_id = ? WHERE id = ?').bind(cityId, leg.id).run();
       // votes already closed: plan the route to the new choice right away
       if (Date.now() >= pollClosesAt(leg, config(env, t))) await planNext(env.DB, env, t, await activeLeg(env.DB, t.id), { force: true });

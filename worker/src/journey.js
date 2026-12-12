@@ -43,7 +43,7 @@ function optionInserts(db, travelerId, seq, cands) {
   );
 }
 
-async function visitedSet(db, travelerId) {
+export async function visitedSet(db, travelerId) {
   const { results } = await db.prepare('SELECT from_id, to_id FROM legs WHERE traveler = ?').bind(travelerId).all();
   const s = new Set();
   for (const r of results) {
@@ -170,7 +170,9 @@ export async function redrawRoutes(db, env, t, { limit = 4, all = false, current
 
 /** Decide where the traveler goes after `leg`. Returns { cityId, by }. */
 async function decideNext(db, leg, cfg) {
-  if (leg.override_city_id && CITIES.has(leg.override_city_id)) return { cityId: leg.override_city_id, by: 'admin' };
+  // (never back to a city he has already been to, not even by admin choice)
+  if (leg.override_city_id && CITIES.has(leg.override_city_id) && !(await visitedSet(db, leg.traveler)).has(leg.override_city_id))
+    return { cityId: leg.override_city_id, by: 'admin' };
   const { results: opts } = await db.prepare('SELECT city_id, votes FROM options WHERE leg_id = ? ORDER BY city_id').bind(leg.id).all();
   let optionIds = opts.map((o) => o.city_id).filter((id) => CITIES.has(id));
   if (optionIds.length === 0) {
