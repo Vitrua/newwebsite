@@ -589,3 +589,15 @@ footer.site a { color: #fff; }
 .ducklings .dl-pad [data-d="0,-1"] { grid-area: u; } .ducklings .dl-pad [data-d="-1,0"] { grid-area: l; }
 .ducklings .dl-pad [data-d="1,0"] { grid-area: r; } .ducklings .dl-pad [data-d="0,1"] { grid-area: d; }
 @media (hover: hover) and (pointer: fine) { .ducklings .dl-pad { display: none; } }
+
+/* ───── pond grand prix ───── */
+.dialog.racer { left: 50%; top: 50%; right: auto; bottom: auto; transform: translate(-50%, -50%); width: min(540px, calc(100vw - 12px)); animation: none; }
+.racer .rc-menu { display: flex; gap: .2rem; padding: 2px 4px; }
+.racer .rc-menu button { all: unset; cursor: pointer; padding: 1px 6px; font: .9rem var(--ui); }
+.racer .rc-menu button.on, .racer .rc-menu button:hover { background: var(--navy); color: #fff; }
+.racer .rc-top { display: flex; justify-content: space-between; gap: .5rem; padding: 3px 8px; font: 1.05rem 'VT323', monospace; flex-wrap: wrap; }
+.racer .rc-top b { color: #b8432f; }
+.racer .rc-frame { position: relative; margin: 0 6px 6px; box-shadow: var(--bevel-in); padding: 2px; line-height: 0; }
+.racer canvas { width: 100%; height: auto; display: block; }
+.racer .rc-go { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); line-height: normal; max-width: 90%; }
+.racer .rc-go[hidden] { display: none; }
