@@ -23,6 +23,16 @@ function startMenu() {
       btn.focus();
     }
   });
+  // Games ▸ opens its little submenu (hover on computers, tap on phones)
+  menu.querySelectorAll<HTMLElement>('.sm-sub').forEach((li) => {
+    const b = li.querySelector<HTMLButtonElement>('.sm-subbtn')!;
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const open = !li.classList.contains('open');
+      li.classList.toggle('open', open);
+      b.setAttribute('aria-expanded', String(open));
+    });
+  });
   menu.addEventListener('click', (e) => {
     const a = (e.target as HTMLElement).closest('a');
     if (!a) return;
@@ -38,6 +48,10 @@ function startMenu() {
     if (a.dataset.game === 'racer') {
       e.preventDefault();
       import('./racer').then((m) => m.openRacer());
+    }
+    if (a.dataset.game === 'soccer') {
+      e.preventDefault();
+      import('./soccer').then((m) => m.openSoccer());
     }
   });
 }

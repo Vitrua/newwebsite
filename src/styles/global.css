@@ -549,8 +549,6 @@ footer.site a { color: #fff; }
 .stamp:hover { opacity: 1; transform: rotate(0) scale(1.06); transition: transform .15s; }
 
 /* ───── duck sweeper ───── */
-.start-menu .sm-games a { opacity: .55; font-size: .85em; }
-.start-menu .sm-games a:hover, .start-menu .sm-games a:focus { opacity: 1; }
 .dialog.sweeper { left: 50%; top: 50%; right: auto; bottom: auto; transform: translate(-50%, -50%); width: auto; max-width: calc(100vw - 16px); animation: none; }
 .sweeper .sw-menu { display: flex; gap: .2rem; padding: 2px 4px; }
 .sweeper .sw-menu button { all: unset; cursor: pointer; padding: 1px 6px; font: .9rem var(--ui); }
@@ -601,3 +599,32 @@ footer.site a { color: #fff; }
 .racer canvas { width: 100%; height: auto; display: block; }
 .racer .rc-go { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); line-height: normal; max-width: 90%; }
 .racer .rc-go[hidden] { display: none; }
+
+/* ───── Start menu: Games ▸ ───── */
+.start-menu .sm-sub { position: relative; }
+.start-menu .sm-subbtn { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 10px; padding: 7px 10px; font: .95rem var(--ui); color: var(--dk); cursor: default; }
+.start-menu .sm-subbtn img { width: 28px; height: 28px; object-fit: contain; }
+.start-menu .sm-subbtn .arr { margin-left: auto; font-size: .8em; }
+.start-menu .sm-sub:hover > .sm-subbtn, .start-menu .sm-sub.open > .sm-subbtn, .start-menu .sm-subbtn:focus-visible { background: var(--navy); color: #fff; }
+.start-menu .sm-flyout { display: none; position: absolute; left: 100%; bottom: -3px; min-width: 200px; background: var(--face); box-shadow: var(--bevel-out), 2px 2px 0 rgba(0,0,0,.35); padding: 3px; z-index: 2; }
+.start-menu .sm-sub:hover > .sm-flyout, .start-menu .sm-sub.open > .sm-flyout, .start-menu .sm-sub:focus-within > .sm-flyout { display: block; }
+@media (max-width: 560px) {
+  .start-menu .sm-flyout { position: static; box-shadow: none; padding: 0 0 0 18px; min-width: 0; }
+  .start-menu .sm-sub:hover > .sm-flyout { display: none; }
+  .start-menu .sm-sub.open > .sm-flyout { display: block; }
+}
+
+/* ───── pond soccer ───── */
+.dialog.soccer { left: 50%; top: 50%; right: auto; bottom: auto; transform: translate(-50%, -50%); width: min(540px, calc(100vw - 12px)); animation: none; }
+.soccer .sc-top { display: flex; justify-content: space-between; align-items: center; padding: 3px 10px; font: 700 1rem 'Pixelify Sans', sans-serif; }
+.soccer .sc-top b { font: 1.6rem 'VT323', monospace; color: #b8432f; }
+.soccer .sc-clock { background: #000; color: #ff2a1a; font: 1.5rem/1 'VT323', monospace; padding: 1px 8px; }
+.soccer .sc-frame { position: relative; margin: 0 6px 6px; box-shadow: var(--bevel-in); padding: 2px; line-height: 0; }
+.soccer canvas { width: 100%; height: auto; display: block; }
+.soccer .sc-go { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); line-height: normal; }
+.soccer .sc-go[hidden] { display: none; }
+.soccer .sc-pad { display: flex; gap: 4px; padding: 0 6px 6px; }
+.soccer .sc-pad span { flex: 1; }
+.soccer .sc-pad button { all: unset; min-width: 52px; height: 40px; display: grid; place-items: center; background: var(--face); box-shadow: var(--bevel-out); font: .9rem var(--ui); user-select: none; -webkit-user-select: none; touch-action: none; }
+.soccer .sc-pad button:active { box-shadow: var(--bevel-in); }
+@media (hover: hover) and (pointer: fine) { .soccer .sc-pad { display: none; } }
