@@ -30,13 +30,14 @@ export function openSoccer() {
   const $ = (id: string) => w.querySelector<HTMLElement>(`#${id}`)!;
 
   const keys = new Set<string>();
-  const me: Player = { x: 130, y: GROUND, vx: 0, vy: 0, r: 30, kick: 0, face: 1, ai: false };
-  const gus: Player = { x: 390, y: GROUND, vx: 0, vy: 0, r: 30, kick: 0, face: -1, ai: true };
+  const me: Player = { x: 130, y: GROUND, vx: 0, vy: 0, r: 25, kick: 0, face: 1, ai: false };
+  const gus: Player = { x: 390, y: GROUND, vx: 0, vy: 0, r: 25, kick: 0, face: -1, ai: true };
   const ball: Body = { x: W / 2, y: 120, vx: 0, vy: 0 };
   const BR = 11;
   let score = [0, 0];
   let state: 'idle' | 'play' | 'goal' | 'over' = 'idle';
-  let clock = MATCH, pause = 0, raf = 0, last = 0, spin = 0, msg = '';
+  let clock = MATCH, pause = 0, raf = 0, last = 0, spin = 0, msg = '', stuck = 0;
+  const ai = { t: 0, lag: 0, react: 0.1, mode: 'rush' as 'rush' | 'defend' | 'runup', slack: 10, target: 390, jump: false };
 
   function kickoff(toward: 1 | -1 = Math.random() < 0.5 ? 1 : -1) {
     Object.assign(me, { x: 130, y: GROUND, vx: 0, vy: 0, kick: 0 });
@@ -318,7 +319,7 @@ export function openSoccer() {
 
   // ───────── physics ─────────
   function movePlayer(p: Player, dir: number, jump: boolean, kick: boolean, dt: number) {
-    p.vx = dir * 230;
+    p.vx = dir * (p.ai ? 190 : 230); // Gus is a bit slower than you
     if (dir) p.face = dir > 0 ? 1 : -1;
     if (jump && p.y >= GROUND) p.vy = -560;
     if (kick && p.kick <= 0) p.kick = 0.22;
@@ -351,11 +352,33 @@ export function openSoccer() {
     const dir = (keys.has('left') ? -1 : 0) + (keys.has('right') ? 1 : 0);
     movePlayer(me, dir, keys.has('jump'), keys.has('kick'), dt);
     // Gus: stays between the ball and his goal, jumps for high balls, kicks when it's in front of him
-    const target = ball.x > gus.x - 10 || ball.x > W * 0.62 ? ball.x + 18 : ball.x + 26;
-    const gdir = Math.abs(target - gus.x) > 8 ? Math.sign(target - gus.x) * (ball.x > W / 2 ? 1 : 0.8) : 0;
-    const near = Math.abs(ball.x - gus.x) < 60;
-    movePlayer(gus, gdir, near && ball.y < GROUND - 70 && ball.vy > -100 && Math.random() < 0.12, near && ball.x < gus.x && ball.y > GROUND - 45, dt);
-    gus.face = -1;
+    // Gus changes his mind every now and then: rush the ball, hang back and defend, or take a run-up
+    ai.t -= dt;
+    if (ai.t <= 0) {
+      ai.t = 0.5 + Math.random() * 1.1;
+      const r = Math.random();
+      ai.mode = ball.x > W * 0.7 ? (r < 0.75 ? 'defend' : 'rush') : r < 0.55 ? 'rush' : r < 0.8 ? 'runup' : 'defend';
+      ai.slack = 6 + Math.random() * 18;
+      ai.react = 0.12 + Math.random() * 0.25;
+    }
+    ai.lag -= dt;
+    let target = gus.x;
+    if (ai.lag <= 0) {
+      ai.lag = ai.react;
+      const wrongSide = ball.x > gus.x + 4; // the ball got behind him
+      if (wrongSide) target = ball.x + 30;
+      else if (ai.mode === 'rush') target = ball.x + 14;
+      else if (ai.mode === 'runup') target = ball.x + 70;
+      else target = Math.min(W - GOAL_W - 20, Math.max(ball.x + 40, W * 0.72));
+      ai.target = target;
+      ai.jump = (wrongSide && Math.abs(ball.x - gus.x) < 40 && ball.y > GROUND - 40) || // hop over the ball
+        (Math.abs(ball.x - gus.x) < 70 && ball.y < GROUND - 60 && ball.vy > -150 && Math.random() < 0.5); // header
+    }
+    const gdir = Math.abs(ai.target - gus.x) > ai.slack ? Math.sign(ai.target - gus.x) : 0;
+    const inFront = ball.x < gus.x && ball.x > gus.x - 40 && ball.y > GROUND - 50;
+    movePlayer(gus, gdir, ai.jump, inFront && Math.random() < 0.12, dt);
+    ai.jump = false;
+    gus.face = gdir > 0 && ball.x > gus.x ? 1 : -1;
     // players can't walk through each other (heads can still bump in the air)
     const gap = gus.x - me.x, minGap = 46;
     if (Math.abs(gap) < minGap && Math.abs(gus.y - me.y) < 60) {
@@ -402,11 +425,20 @@ export function openSoccer() {
       if (p.kick > 0.08) {
         const fx = p.x + p.face * 18, fy = p.y - 8;
         if (Math.hypot(ball.x - fx, ball.y - fy) < BR + 14) {
-          ball.vx = p.face * (420 + Math.random() * 80);
+          ball.vx = p.face * ((p.ai ? 330 : 420) + Math.random() * 80);
           ball.vy = -320 - Math.random() * 120;
           p.kick = 0.07;
         }
       }
+    }
+    // squeezed between the two of them for too long: it pops up into the air
+    const slow = Math.hypot(ball.vx, ball.vy) < 90;
+    const between = Math.abs(me.x - gus.x) < 80 && ball.x > Math.min(me.x, gus.x) - 10 && ball.x < Math.max(me.x, gus.x) + 10;
+    stuck = slow && between ? stuck + dt : 0;
+    if (stuck > 0.8) {
+      ball.vy = -480 - Math.random() * 120;
+      ball.vx = (Math.random() - 0.5) * 160;
+      stuck = 0;
     }
     ball.vx = Math.max(-700, Math.min(700, ball.vx));
     ball.vy = Math.max(-800, Math.min(800, ball.vy));
